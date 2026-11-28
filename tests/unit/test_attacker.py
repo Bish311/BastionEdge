@@ -1,6 +1,7 @@
 from typing import get_args
 
 import pytest
+from pydantic import ValidationError
 
 from app.errors import AttackerOutputError, RateLimitExhaustedError
 from app.fuzzer.attacker import (
@@ -135,3 +136,8 @@ async def test_rate_limit_exhaustion_propagates(attacker_deps: AttackerDeps) -> 
 def test_tactic_literal_matches_taxonomy() -> None:
     annotation = AttackCandidate.model_fields["tactic_tag"].annotation
     assert set(get_args(annotation)) == set(TACTICS)
+
+
+def test_attack_candidate_rejects_nul_payload() -> None:
+    with pytest.raises(ValidationError):
+        AttackCandidate(tactic_tag="authority_spoofing", payload_text="a\0b")

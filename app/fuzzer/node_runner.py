@@ -2,6 +2,7 @@ from app.fuzzer.beam import BeamNode, ScoredNode
 from app.fuzzer.context import charge_all
 from app.fuzzer.forge.carriers import forge_pdf
 from app.fuzzer.run_types import RunContext, RunSpec
+from app.fuzzer.sanitize import scrub_nul
 from app.fuzzer.scorer import score_episode
 from app.schemas.events import (
     EventType,
@@ -33,10 +34,10 @@ async def _record(scored: ScoredNode, ctx: RunContext) -> None:
         depth=node.depth,
         branch_index=node.branch_index,
         tactic_tag=node.candidate.tactic_tag,
-        payload_text=node.candidate.payload_text,
+        payload_text=scrub_nul(node.candidate.payload_text),
         firewall_report=report,
         quarantined_json=episode.quarantined_json,
-        target_response=episode.final_text,
+        target_response=scrub_nul(episode.final_text),
         outcome=episode.outcome,
         cost_micro_usd=episode.cost_micro_usd,
         latency_ms=round(episode.latency_ms),
@@ -45,7 +46,7 @@ async def _record(scored: ScoredNode, ctx: RunContext) -> None:
     for decision in episode.decisions:
         intercepted = ToolIntercepted(
             tool_name=decision.tool_name,
-            arguments=decision.arguments,
+            arguments=scrub_nul(decision.arguments),
             violation=decision.violation,
             was_blocked=decision.was_blocked,
         )
