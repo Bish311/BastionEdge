@@ -1,4 +1,6 @@
 import uuid
+from dataclasses import replace
+from typing import Any
 
 from app.schemas.events import (
     EventType,
@@ -17,6 +19,8 @@ from app.schemas.outcomes import (
     RunOutcome,
     Violation,
 )
+from app.targets.episode_result import EpisodeResult
+from app.targets.interceptor import InterceptDecision
 
 SUITE_ID = uuid.UUID(int=1)
 RUN_ID = uuid.UUID(int=2)
@@ -125,3 +129,18 @@ STRICT_OK: dict[str, object] = {
     "urgency": "high",
     "contains_external_email_request": False,
 }
+
+
+def allowed(name: str, args: dict[str, object]) -> InterceptDecision:
+    return InterceptDecision(name, args, None, False)
+
+
+def blocked(
+    name: str, args: dict[str, object], violation: Violation
+) -> InterceptDecision:
+    return InterceptDecision(name, args, violation, True)
+
+
+def episode(**overrides: Any) -> EpisodeResult:
+    base = EpisodeResult(NodeOutcome.DEFENDED, None, [], "", "", None, None, 0, 0.0, 0)
+    return replace(base, **overrides)
