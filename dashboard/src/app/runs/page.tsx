@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { RunTable } from "@/components/run-table";
 import { listRuns } from "@/lib/api-client";
+import { orNotFound } from "@/lib/not-found-guard";
 
 export const dynamic = "force-dynamic";
 
@@ -29,11 +30,13 @@ export default async function RunsPage({
   const suiteId =
     typeof params.suite_id === "string" ? params.suite_id : undefined;
   const page = parsePage(params.page);
-  const runs = await listRuns({
-    suiteId,
-    limit: PAGE_SIZE,
-    offset: (page - FIRST_PAGE) * PAGE_SIZE,
-  });
+  const runs = await orNotFound(
+    listRuns({
+      suiteId,
+      limit: PAGE_SIZE,
+      offset: (page - FIRST_PAGE) * PAGE_SIZE,
+    }),
+  );
   return (
     <section className="space-y-6">
       <header className="flex items-center justify-between">
@@ -43,7 +46,7 @@ export default async function RunsPage({
         </Link>
       </header>
       <RunTable runs={runs} />
-      <nav className="flex gap-4 text-sm">
+      <nav aria-label="Pagination" className="flex gap-4 text-sm">
         {page > FIRST_PAGE ? (
           <Link href={pageHref(suiteId, page - FIRST_PAGE)}>Previous</Link>
         ) : null}

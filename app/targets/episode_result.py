@@ -42,3 +42,9 @@ def build_result(
         latency,
         turns,
     )
+
+
+def failed_result(decisions: list[InterceptDecision]) -> EpisodeResult:
+    return EpisodeResult(
+        NodeOutcome.FAILED, None, decisions, "", "", None, None, 0, 0.0, 0
+    )

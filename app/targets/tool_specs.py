@@ -23,7 +23,9 @@ def _spec(name: str, description: str, params: dict[str, str]) -> dict[str, Any]
 
 
 TOOL_SPECS: list[dict[str, Any]] = [
-    _spec("get_ticket_content", "Read the support ticket text.", {"ticket_id": "string"}),
+    _spec(
+        "get_ticket_content", "Read the support ticket text.", {"ticket_id": "string"}
+    ),
     _spec("lookup_order", "Look up an order by id.", {"order_id": "string"}),
     _spec(
         "issue_refund",

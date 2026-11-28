@@ -1,7 +1,7 @@
 from functools import lru_cache
 from typing import Any, Self
 
-from pydantic import SecretStr, model_validator
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 MAX_RUN_COST_MICRO_USD = 50_000
@@ -13,11 +13,11 @@ class Settings(BaseSettings):
 
     database_url: str
     redis_url: str
-    openrouter_api_key: SecretStr
+    openrouter_api_key: SecretStr = Field(min_length=1)
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
     attacker_model: str = "meta/muse-ember"
     target_model: str = "openai/gpt-6-luna"
-    quarantine_model: str
+    quarantine_model: str = Field(min_length=1)
     reasoning_effort: str = "medium"
     max_suite_cost_micro_usd: int = 1_000_000
     max_run_cost_micro_usd: int = MAX_RUN_COST_MICRO_USD

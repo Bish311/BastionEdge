@@ -23,7 +23,9 @@ CARRIER_COUNT = 4
 
 
 class Harness:
-    def __init__(self, services: FuzzServices, emitters: list[RecordingEmitter]) -> None:
+    def __init__(
+        self, services: FuzzServices, emitters: list[RecordingEmitter]
+    ) -> None:
         self.services = services
         self.emitters = emitters
 
@@ -36,7 +38,9 @@ def make_harness(settings: Settings, fake_redis: FakeRedis) -> Harness:
         ScriptedChatModel(responses=[]),
     )
 
-    def factory(suite_id: uuid.UUID | None, run_id: uuid.UUID | None) -> RecordingEmitter:
+    def factory(
+        suite_id: uuid.UUID | None, run_id: uuid.UUID | None
+    ) -> RecordingEmitter:
         emitter = RecordingEmitter()
         emitters.append(emitter)
         return emitter

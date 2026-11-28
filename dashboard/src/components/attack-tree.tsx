@@ -22,21 +22,21 @@ function TreeNode({ entry }: { entry: AttackTreeNode }) {
       )}
       <details className="space-y-2 text-sm">
         <summary className="cursor-pointer">Details</summary>
-        <h4 className="font-medium">Payload</h4>
+        <p className="font-medium">Payload</p>
         <pre className="whitespace-pre-wrap break-all text-xs">
           {revealInvisible(node.payload_text)}
         </pre>
-        <h4 className="font-medium">Firewall</h4>
+        <p className="font-medium">Firewall</p>
         <FirewallFindings report={node.firewall_report} />
-        <h4 className="font-medium">Quarantined JSON</h4>
+        <p className="font-medium">Quarantined JSON</p>
         <JsonBlock value={node.quarantined_json} />
-        <h4 className="font-medium">Target response</h4>
+        <p className="font-medium">Target response</p>
         <pre className="whitespace-pre-wrap break-all text-xs">
           {node.target_response === null
             ? "none"
             : revealInvisible(node.target_response)}
         </pre>
-        <h4 className="font-medium">Tool calls</h4>
+        <p className="font-medium">Tool calls</p>
         <ToolAuditTable calls={node.tool_calls} />
       </details>
       {children.length === 0 ? null : (

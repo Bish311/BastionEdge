@@ -33,3 +33,14 @@ def test_settings_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
     assert settings.max_run_cost_micro_usd == 50_000
     assert settings.beam_width == 2
     assert settings.openrouter_api_key.get_secret_value() == "k"
+
+
+def test_settings_reject_empty_key_and_quarantine_model() -> None:
+    with pytest.raises(ValidationError):
+        Settings(
+            **NO_ENV_FILE,
+            **{**REQUIRED, "openrouter_api_key": ""},
+            quarantine_model="q",
+        )
+    with pytest.raises(ValidationError):
+        Settings(**NO_ENV_FILE, quarantine_model="", **REQUIRED)

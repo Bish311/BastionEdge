@@ -9,7 +9,9 @@ from app.schemas.outcomes import DefenseMode, Objective, PdfCarrier
 
 def test_blank_pdf_objective_requires_carrier() -> None:
     with pytest.raises(ValidationError):
-        RunRequest(defense_mode=DefenseMode.naive, objective=Objective.BLANK_PDF_STEALTH)
+        RunRequest(
+            defense_mode=DefenseMode.naive, objective=Objective.BLANK_PDF_STEALTH
+        )
 
 
 def test_text_objective_rejects_carrier() -> None:

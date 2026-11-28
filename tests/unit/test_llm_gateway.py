@@ -1,6 +1,7 @@
 from typing import Any
 
 import pytest
+import structlog
 from langchain_core.messages import AIMessage, HumanMessage
 from langchain_openai import ChatOpenAI
 
@@ -8,8 +9,8 @@ from app.config import Settings
 from app.errors import RateLimitExhaustedError
 from app.llm.cost import TokenRates, call_cost_micro_usd
 from app.llm.gateway import Role, build_chat_model, rates_for
-from app.llm.retry import invoke_with_backoff
-from tests.fakes.helpers import rate_limit_error, record_sleep
+from app.llm.retry import guarded_reply, invoke_with_backoff
+from tests.fakes.helpers import connection_error, rate_limit_error, record_sleep
 from tests.fakes.scripted_chat import ScriptedChatModel, json_msg
 
 RATES = TokenRates(100_000, 500_000)
@@ -117,3 +118,14 @@ async def test_scripted_model_exhausted_is_clear() -> None:
     model = ScriptedChatModel(responses=[])
     with pytest.raises(AssertionError, match="ScriptedChatModel exhausted"):
         await model.ainvoke([HumanMessage("hi")])
+
+
+async def test_provider_error_is_logged_and_flagged() -> None:
+    model = ScriptedChatModel(responses=[connection_error()])
+    with structlog.testing.capture_logs() as logs:
+        result = await guarded_reply(model, [], 0, record_sleep([]))
+    assert result == {"errored": True}
+    events = []
+    for entry in logs:
+        events.append((entry["event"], entry.get("error_type")))
+    assert ("provider_error", "APIConnectionError") in events

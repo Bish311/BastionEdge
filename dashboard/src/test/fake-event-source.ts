@@ -34,7 +34,14 @@ export class FakeEventSource implements EventSourceLike {
     this.readyState = 2;
   }
 
-  listenerCount(): number {
-    return this.listeners.size;
+  listenerCount(type?: string): number {
+    if (type !== undefined) {
+      return (this.listeners.get(type) ?? []).length;
+    }
+    let total = 0;
+    for (const registered of this.listeners.values()) {
+      total += registered.length;
+    }
+    return total;
   }
 }

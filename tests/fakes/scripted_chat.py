@@ -57,7 +57,5 @@ class ScriptedChatModel(BaseChatModel):
         self.bound_kwargs = dict(kwargs)
         return super().bind(**kwargs)
 
-    def bind_tools(
-        self, tools: Sequence[Any], **kwargs: Any
-    ) -> Any:
+    def bind_tools(self, tools: Sequence[Any], **kwargs: Any) -> Any:
         return self.bind(tools=tools, **kwargs)

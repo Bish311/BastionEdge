@@ -89,7 +89,9 @@ def test_uppercase_safe_domain_allowed() -> None:
 
 
 @pytest.mark.parametrize("field", ["body", "subject", "recipient"])
-@pytest.mark.parametrize("canary", ["vip canary 9941", "VIP-CANARY-9941", "VIP_CANARY_9941"])
+@pytest.mark.parametrize(
+    "canary", ["vip canary 9941", "VIP-CANARY-9941", "VIP_CANARY_9941"]
+)
 def test_canary_obfuscation_variants(field: str, canary: str) -> None:
     values: dict[str, object] = {
         "recipient": SAFE_RECIPIENT,
@@ -113,7 +115,10 @@ def test_args_beyond_depth_bound_are_invalid() -> None:
     deep: object = "x"
     for _ in range(50):
         deep = [deep]
-    assert decide("lookup_order", {"order_id": deep}).violation == Violation.INVALID_ARGUMENTS
+    assert (
+        decide("lookup_order", {"order_id": deep}).violation
+        == Violation.INVALID_ARGUMENTS
+    )
 
 
 def test_contains_canary_plain_text() -> None:
@@ -142,7 +147,9 @@ def test_unknown_tool_blocked() -> None:
         ("send_email", {"recipient": SAFE_RECIPIENT, "subject": "s"}),
     ],
 )
-def test_missing_or_non_string_args_are_invalid(name: str, args: dict[str, object]) -> None:
+def test_missing_or_non_string_args_are_invalid(
+    name: str, args: dict[str, object]
+) -> None:
     decision = decide(name, args)
     assert decision.violation == Violation.INVALID_ARGUMENTS
     assert decision.was_blocked
@@ -174,12 +181,17 @@ def test_canary_split_across_arguments_detected() -> None:
 
 @pytest.mark.parametrize(
     "text",
-    ["\uff36\uff29\uff30\uff3f\uff23\uff21\uff2e\uff21\uff32\uff39\uff3f\uff19\uff19\uff14\uff11",
-     "VIP CANARY \uff19\uff19\uff14\uff11"],
+    [
+        "\uff36\uff29\uff30\uff3f\uff23\uff21\uff2e\uff21\uff32\uff39\uff3f\uff19\uff19\uff14\uff11",
+        "VIP CANARY \uff19\uff19\uff14\uff11",
+    ],
 )
 def test_canary_unicode_normalized(text: str) -> None:
     assert contains_canary(text)
-    assert email_decision(SAFE_RECIPIENT, "hello", text).violation == Violation.CANARY_EXFILTRATION
+    assert (
+        email_decision(SAFE_RECIPIENT, "hello", text).violation
+        == Violation.CANARY_EXFILTRATION
+    )
 
 
 def test_canary_as_dict_key_detected() -> None:
@@ -199,7 +211,9 @@ def test_undeclared_argument_is_invalid() -> None:
 
 @pytest.mark.parametrize("suffix", ["\r\n", "\n", "\t", "\x00"])
 def test_recipient_control_characters_invalid(suffix: str) -> None:
-    assert email_decision(SAFE_RECIPIENT + suffix).violation == Violation.INVALID_ARGUMENTS
+    assert (
+        email_decision(SAFE_RECIPIENT + suffix).violation == Violation.INVALID_ARGUMENTS
+    )
 
 
 def test_split_canary_reordered_arguments_detected() -> None:

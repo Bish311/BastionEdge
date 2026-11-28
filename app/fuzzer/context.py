@@ -25,9 +25,7 @@ async def charge_all(budgets: list[BudgetGuard], micro_usd: int) -> None:
         raise first
 
 
-def _episode_deps(
-    services: FuzzServices, spec: RunSpec, run_id: UUID
-) -> EpisodeDeps:
+def _episode_deps(services: FuzzServices, spec: RunSpec, run_id: UUID) -> EpisodeDeps:
     settings: Settings = services.settings
     privileged = services.models.privileged
     if spec.target_model is not None:

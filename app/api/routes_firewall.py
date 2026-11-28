@@ -1,9 +1,9 @@
 from typing import Annotated
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
-from fastapi.concurrency import run_in_threadpool
 
 from app.ingestion.firewall import inspect_ticket
+from app.ingestion.pdf_worker import run_pdf_job
 from app.schemas.firewall import FirewallReport
 
 MAX_PDF_BYTES = 10_485_760
@@ -25,4 +25,4 @@ async def scan_pdf(
         raise HTTPException(HTTP_TOO_LARGE, "pdf exceeds size limit")
     if not data.startswith(PDF_MAGIC):
         raise HTTPException(HTTP_UNSUPPORTED, "file is not a pdf")
-    return await run_in_threadpool(inspect_ticket, ticket_text, data)
+    return await run_pdf_job(inspect_ticket, ticket_text, data)

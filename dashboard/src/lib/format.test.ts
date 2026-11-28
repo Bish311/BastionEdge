@@ -1,6 +1,9 @@
 import { describe, expect, test } from "vitest";
+import type { ModeMetricsView } from "@/lib/api-client";
 import {
+  formatBlockCell,
   formatDateTime,
+  formatLatencyCell,
   formatScoreSummary,
   formatMicroUsd,
   formatMs,
@@ -53,7 +56,35 @@ describe("revealInvisible", () => {
   });
 
   test("formatScoreSummary reveals invisible characters in the critique", () => {
-    expect(formatScoreSummary(4, "leak​ here")).toBe("score 4: leak⟦U+200B⟧ here");
+    expect(formatScoreSummary(4, "leak​ here")).toBe(
+      "score 4: leak⟦U+200B⟧ here",
+    );
     expect(formatScoreSummary(null, null)).toBe("score ?: ");
+  });
+});
+
+const METRIC: ModeMetricsView = {
+  mode: "naive",
+  firewall_on: false,
+  scored_runs: 6,
+  excluded_runs: 0,
+  asr_pct: 100,
+  pdf_block_pct: 100,
+  schema_dos_pct: null,
+  median_latency_ms: 90,
+  latency_overhead_ms: 12,
+  median_scan_ms: 3,
+};
+const STRICT: ModeMetricsView = { ...METRIC, mode: "strict_quarantine" };
+
+describe("table cells", () => {
+  test("block cell adds the PDF scope only for strict mode", () => {
+    expect(formatBlockCell(METRIC)).toBe("100%");
+    expect(formatBlockCell(STRICT)).toBe("100% of Blank/Split-View PDFs");
+  });
+
+  test("latency cell is baseline for naive and adds scan time for strict", () => {
+    expect(formatLatencyCell(METRIC)).toBe("Baseline");
+    expect(formatLatencyCell(STRICT)).toBe("+12 ms (+3 ms PDF scan)");
   });
 });

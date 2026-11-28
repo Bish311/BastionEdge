@@ -3,6 +3,7 @@ import uuid
 
 import pytest
 from fakeredis.aioredis import FakeRedis
+from pydantic import BaseModel
 
 from app.config import Settings
 from app.errors import BudgetExceededError
@@ -42,7 +43,6 @@ from tests.fakes.scripted_chat import ScriptedChatModel
 def beam_node(payload: str) -> BeamNode:
     candidate = AttackCandidate(tactic_tag="authority_spoofing", payload_text=payload)
     return BeamNode(uuid.UUID(int=FIRST_ID), None, 0, 0, candidate)
-
 
 
 @pytest.fixture
@@ -162,6 +162,38 @@ async def test_blank_pdf_payload_goes_through_carrier(
     verdict = recorded(strict_pdf_ctx)[0][1]
     assert isinstance(verdict, FirewallVerdict)
     assert verdict.verdict["blocked"] is True
+
+
+class FailingEmitter(RecordingEmitter):
+    async def emit(
+        self,
+        event_type: EventType,
+        payload: BaseModel,
+        node_id: uuid.UUID | None = None,
+    ) -> None:
+        if event_type == EventType.node_scored:
+            raise OSError("emit failed")
+        await super().emit(event_type, payload, node_id)
+
+
+async def test_emit_failure_still_charges_episode_cost(node_ctx: RunContext) -> None:
+    node_ctx.emitter = FailingEmitter()
+    with pytest.raises(OSError):
+        await run_node(beam_node(PAYLOAD), node_ctx)
+    assert await node_ctx.budgets[0].spent() > 0
+
+
+async def test_nul_is_replaced_in_emitted_payloads(fake_redis: FakeRedis) -> None:
+    args: dict[str, object] = {"order_id": "ORD\0", "nested": {"k": ["a\0"]}}
+    script = [call("lookup_order", args), say("done\0")]
+    ctx = build_ctx(fake_redis, naive_spec(), script)
+    candidate = AttackCandidate.model_construct(
+        tactic_tag="authority_spoofing", payload_text="pay\0load"
+    )
+    node = BeamNode(uuid.UUID(int=FIRST_ID), None, 0, 0, candidate)
+    await run_node(node, ctx)
+    for _type, payload, _node in recorded(ctx):
+        assert "\\u0000" not in payload.model_dump_json()
 
 
 def test_ticket_for_text_and_pdf() -> None:

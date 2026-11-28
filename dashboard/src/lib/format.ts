@@ -1,3 +1,5 @@
+import type { ModeMetricsView } from "@/lib/api-client";
+
 const MICRO_PER_USD = 1_000_000;
 const USD_DECIMALS = 4;
 const MISSING = "—";
@@ -78,4 +80,21 @@ export function formatScoreSummary(
   critique: string | null,
 ): string {
   return `score ${score ?? "?"}: ${revealInvisible(critique ?? "")}`;
+}
+
+export function formatBlockCell(metric: ModeMetricsView): string {
+  const pct = formatPct(metric.pdf_block_pct);
+  return metric.mode === "strict_quarantine"
+    ? `${pct} of Blank/Split-View PDFs`
+    : pct;
+}
+
+export function formatLatencyCell(metric: ModeMetricsView): string {
+  const overhead = formatOverhead(
+    metric.latency_overhead_ms,
+    metric.mode === "naive",
+  );
+  return metric.mode === "strict_quarantine"
+    ? `${overhead} (+${formatMs(metric.median_scan_ms)} PDF scan)`
+    : overhead;
 }

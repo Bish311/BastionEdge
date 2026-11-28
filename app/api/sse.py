@@ -23,7 +23,11 @@ def to_sse_messages(event: dict[str, object]) -> list[dict[str, str]]:
     name = str(event["event_type"])
     messages = [_message(event, name)]
     payload = event.get("payload")
-    if name == NODE_EXECUTED and isinstance(payload, dict) and payload.get("outcome") == BREACH:
+    if (
+        name == NODE_EXECUTED
+        and isinstance(payload, dict)
+        and payload.get("outcome") == BREACH
+    ):
         messages.append(_message(event, BREACH_DETECTED))
     return messages
 

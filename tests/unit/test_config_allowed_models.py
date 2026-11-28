@@ -17,7 +17,5 @@ def test_allowed_target_models_defaults_to_target_model() -> None:
 
 
 def test_allowed_target_models_can_be_listed() -> None:
-    settings = Settings(
-        **NO_ENV_FILE, allowed_target_models=["a/x", "b/y"], **REQUIRED
-    )
+    settings = Settings(**NO_ENV_FILE, allowed_target_models=["a/x", "b/y"], **REQUIRED)
     assert settings.allowed_target_models == ["a/x", "b/y"]

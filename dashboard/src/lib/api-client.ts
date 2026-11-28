@@ -30,17 +30,23 @@ export type ModeMetricsView = Schemas["ModeMetricsView"];
 export type ToolCallView = Schemas["ToolCallView"];
 
 const NETWORK_ERROR_STATUS = 0;
+export const UNREACHABLE_DIGEST = "BASTION_API_UNREACHABLE";
+export const NETWORK_FAILURE = "Network request failed";
 const DETAIL_SEPARATOR = "; ";
 
 export class ApiError extends Error {
   status: number;
   detail: string;
+  digest?: string;
 
   constructor(status: number, detail: string) {
     super(detail);
     this.name = "ApiError";
     this.status = status;
     this.detail = detail;
+    if (status === NETWORK_ERROR_STATUS) {
+      this.digest = UNREACHABLE_DIGEST;
+    }
   }
 }
 
@@ -101,7 +107,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     if (error instanceof ApiError) {
       throw error;
     }
-    throw new ApiError(NETWORK_ERROR_STATUS, "Network request failed");
+    throw new ApiError(NETWORK_ERROR_STATUS, NETWORK_FAILURE);
   }
   if (!response.ok) {
     const body: unknown = await response.json().catch(() => null);
@@ -127,7 +133,9 @@ export function listSuites(): Promise<SuiteListItem[]> {
 }
 
 export function getSuiteReport(suiteId: string): Promise<ReportJson> {
-  return request(`/api/v1/benchmarks/${suiteId}/report.json`);
+  return request(
+    `/api/v1/benchmarks/${encodeURIComponent(suiteId)}/report.json`,
+  );
 }
 
 export function listRuns(params: {
@@ -150,7 +158,7 @@ export function listRuns(params: {
 }
 
 export function getRun(runId: string): Promise<RunDetail> {
-  return request(`/api/v1/runs/${runId}`);
+  return request(`/api/v1/runs/${encodeURIComponent(runId)}`);
 }
 
 export function scanPdf(
@@ -164,11 +172,11 @@ export function scanPdf(
 }
 
 export function streamUrl(runId: string): string {
-  return `${browserBaseUrl()}/api/v1/runs/${runId}/stream`;
+  return `${browserBaseUrl()}/api/v1/runs/${encodeURIComponent(runId)}/stream`;
 }
 
 export function markdownReportUrl(suiteId: string): string {
-  return `${browserBaseUrl()}/api/v1/benchmarks/${suiteId}/report`;
+  return `${browserBaseUrl()}/api/v1/benchmarks/${encodeURIComponent(suiteId)}/report`;
 }
 
 export function startRun(body: RunRequest): Promise<RunAccepted> {

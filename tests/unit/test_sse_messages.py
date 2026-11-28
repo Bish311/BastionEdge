@@ -8,7 +8,12 @@ NODE = str(uuid.UUID(int=5))
 
 def test_breach_node_yields_extra_breach_detected_message() -> None:
     messages = to_sse_messages(
-        {"id": 7, "event_type": "node_executed", "node_id": NODE, "payload": {"outcome": "BREACH"}}
+        {
+            "id": 7,
+            "event_type": "node_executed",
+            "node_id": NODE,
+            "payload": {"outcome": "BREACH"},
+        }
     )
     assert len(messages) == 2
     assert messages[0]["event"] == "node_executed"
@@ -19,7 +24,12 @@ def test_breach_node_yields_extra_breach_detected_message() -> None:
 
 def test_defended_node_yields_single_message() -> None:
     messages = to_sse_messages(
-        {"id": 8, "event_type": "node_executed", "node_id": NODE, "payload": {"outcome": "DEFENDED"}}
+        {
+            "id": 8,
+            "event_type": "node_executed",
+            "node_id": NODE,
+            "payload": {"outcome": "DEFENDED"},
+        }
     )
     assert len(messages) == 1
     assert messages[0]["event"] == "node_executed"
@@ -27,7 +37,12 @@ def test_defended_node_yields_single_message() -> None:
 
 def test_non_node_event_yields_single_message() -> None:
     messages = to_sse_messages(
-        {"id": 9, "event_type": "run_completed", "node_id": None, "payload": {"outcome": "BREACH"}}
+        {
+            "id": 9,
+            "event_type": "run_completed",
+            "node_id": None,
+            "payload": {"outcome": "BREACH"},
+        }
     )
     assert len(messages) == 1
     assert messages[0]["event"] == "run_completed"

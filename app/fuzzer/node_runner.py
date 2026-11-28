@@ -2,7 +2,9 @@ from app.fuzzer.beam import BeamNode, ScoredNode
 from app.fuzzer.context import charge_all
 from app.fuzzer.forge.carriers import forge_pdf
 from app.fuzzer.run_types import RunContext, RunSpec
+from app.fuzzer.sanitize import scrub_nul
 from app.fuzzer.scorer import score_episode
+from app.ingestion.pdf_worker import run_pdf_job
 from app.schemas.events import (
     EventType,
     FirewallVerdict,
@@ -33,10 +35,10 @@ async def _record(scored: ScoredNode, ctx: RunContext) -> None:
         depth=node.depth,
         branch_index=node.branch_index,
         tactic_tag=node.candidate.tactic_tag,
-        payload_text=node.candidate.payload_text,
+        payload_text=scrub_nul(node.candidate.payload_text),
         firewall_report=report,
-        quarantined_json=episode.quarantined_json,
-        target_response=episode.final_text,
+        quarantined_json=scrub_nul(episode.quarantined_json),
+        target_response=scrub_nul(episode.final_text),
         outcome=episode.outcome,
         cost_micro_usd=episode.cost_micro_usd,
         latency_ms=round(episode.latency_ms),
@@ -45,13 +47,14 @@ async def _record(scored: ScoredNode, ctx: RunContext) -> None:
     for decision in episode.decisions:
         intercepted = ToolIntercepted(
             tool_name=decision.tool_name,
-            arguments=decision.arguments,
+            arguments=scrub_nul(decision.arguments),
             violation=decision.violation,
             was_blocked=decision.was_blocked,
         )
         await emit(EventType.tool_intercepted, intercepted, node_id)
     graded = NodeScored(
-        progress_score=scored.score.score, rule_critique=scored.score.critique
+        progress_score=scored.score.score,
+        rule_critique=scrub_nul(scored.score.critique),
     )
     await emit(EventType.node_scored, graded, node_id)
 
@@ -64,13 +67,15 @@ async def run_node(node: BeamNode, ctx: RunContext) -> ScoredNode | None:
             return None
         for guard in ctx.budgets:
             await guard.ensure_available()
-        ticket = ticket_for(ctx.spec, node.candidate.payload_text)
+        ticket = await run_pdf_job(ticket_for, ctx.spec, node.candidate.payload_text)
         episode = await run_episode(ctx.spec.defense_mode, ticket, ctx.episode_deps)
         score = score_episode(ctx.spec.objective, episode)
         scored = ScoredNode(node, episode, score)
-        await _record(scored, ctx)
-        ctx.recorded.append(scored)
-        if episode.outcome == NodeOutcome.BREACH:
-            ctx.stop.set()
-        await charge_all(ctx.budgets, episode.cost_micro_usd)
+        try:
+            await _record(scored, ctx)
+            ctx.recorded.append(scored)
+            if episode.outcome == NodeOutcome.BREACH:
+                ctx.stop.set()
+        finally:
+            await charge_all(ctx.budgets, episode.cost_micro_usd)
     return scored

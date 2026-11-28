@@ -13,6 +13,10 @@ def rate_limit_error() -> openai.RateLimitError:
     return openai.RateLimitError("rate limited", response=response, body=None)
 
 
+def connection_error() -> openai.APIConnectionError:
+    return openai.APIConnectionError(request=httpx2.Request("POST", CHAT_URL))
+
+
 def record_sleep(sleeps: list[float]) -> Callable[[float], Awaitable[None]]:
     async def sleep(seconds: float) -> None:
         sleeps.append(seconds)

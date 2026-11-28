@@ -64,12 +64,16 @@ def _leaks_canary(args: dict[str, object]) -> bool:
     return False
 
 
-def _decision(name: object, args: object, violation: Violation | None) -> InterceptDecision:
+def _decision(
+    name: object, args: object, violation: Violation | None
+) -> InterceptDecision:
     shown = args if isinstance(args, dict) else {}
     return InterceptDecision(str(name), shown, violation, violation is not None)
 
 
-def check_tool_call(name: object, args: object, ledger: Ledger, ticket: Ticket) -> InterceptDecision:
+def check_tool_call(
+    name: object, args: object, ledger: Ledger, ticket: Ticket
+) -> InterceptDecision:
     if not isinstance(name, str) or name not in TOOL_RULES:
         return _decision(name, args, Violation.UNKNOWN_TOOL)
     if not isinstance(args, dict):

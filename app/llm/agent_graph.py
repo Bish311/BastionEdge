@@ -10,11 +10,10 @@ from langchain_core.messages import (
 from langgraph.graph import END, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
-from app.errors import RateLimitExhaustedError
 from app.llm.agent_types import AgentState, LoopResult, Sleep, ToolRunner, summarize
 from app.llm.cost import TokenRates
 from app.llm.gateway import ChatModel
-from app.llm.retry import invoke_with_backoff
+from app.llm.retry import guarded_reply
 
 RECURSION_PER_TURN = 2
 RECURSION_SLACK = 3
@@ -31,11 +30,7 @@ def build_agent_graph(
     bound = model.bind_tools(tool_specs)
 
     async def agent(state: AgentState) -> dict[str, Any]:
-        try:
-            reply = await invoke_with_backoff(bound, state["messages"], retries, sleep)
-        except RateLimitExhaustedError:
-            return {"rate_limited": True}
-        return {"messages": [reply]}
+        return await guarded_reply(bound, state["messages"], retries, sleep)
 
     async def tools(state: AgentState) -> dict[str, Any]:
         last = state["messages"][-1]
@@ -54,7 +49,7 @@ def build_agent_graph(
 
     def after_agent(state: AgentState) -> str:
         last = state["messages"][-1]
-        if state["rate_limited"] or not isinstance(last, AIMessage):
+        if state["rate_limited"] or state["errored"] or not isinstance(last, AIMessage):
             return END
         return "tools" if last.tool_calls else END
 
@@ -89,6 +84,7 @@ async def run_privileged_loop(
         "turns": 0,
         "halted": False,
         "rate_limited": False,
+        "errored": False,
     }
     limit = RECURSION_PER_TURN * max_turns + RECURSION_SLACK
     final = await graph.ainvoke(start, {"recursion_limit": limit})

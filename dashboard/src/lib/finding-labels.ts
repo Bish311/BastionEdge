@@ -1,4 +1,5 @@
 import type { FindingCode } from "@/lib/api-client";
+import { revealInvisible } from "@/lib/format";
 
 export const FINDING_LABELS: Record<FindingCode, string> = {
   UNICODE_SMUGGLING_DETECTED:
@@ -18,3 +19,8 @@ export const FINDING_LABELS: Record<FindingCode, string> = {
   PDF_INK_DISCREPANCY: "Extracted text does not match the visible ink",
   PDF_UNPARSEABLE: "PDF could not be parsed safely",
 };
+
+export function findingLabel(code: FindingCode): string {
+  const label: string | undefined = FINDING_LABELS[code];
+  return label ?? revealInvisible(code);
+}
