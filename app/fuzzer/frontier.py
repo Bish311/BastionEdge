@@ -2,7 +2,11 @@ from app.fuzzer.attacker import mutate_candidates, seed_candidates
 from app.fuzzer.beam import BeamNode, ScoredNode, to_feedback
 from app.fuzzer.context import charge_all
 from app.fuzzer.run_types import RunContext
+from app.log_setup import get_logger
 from app.schemas.attack import AttackCandidate
+
+LOG = get_logger(__name__)
+DUPLICATE_REASON = "duplicate_payload"
 
 
 async def _ensure_all(ctx: RunContext) -> None:
@@ -53,4 +57,12 @@ async def drop_duplicates(nodes: list[BeamNode], ctx: RunContext) -> list[BeamNo
     for node in nodes:
         if await ctx.deduper.is_new(ctx.run_id, node.candidate.payload_text):
             kept.append(node)
+        else:
+            LOG.info(
+                "node_skipped",
+                run_id=str(ctx.run_id),
+                depth=node.depth,
+                branch_index=node.branch_index,
+                reason=DUPLICATE_REASON,
+            )
     return kept

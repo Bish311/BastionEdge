@@ -55,3 +55,6 @@ explicit_package_bases = true
 [[tool.mypy.overrides]]
 module = ["pymupdf", "pymupdf.*"]
 follow_imports = "skip"
+
+[tool.ruff.lint.per-file-ignores]
+"app/fuzzer/suite.py" = ["BLE001"]

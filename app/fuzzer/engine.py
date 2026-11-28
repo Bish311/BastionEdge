@@ -7,9 +7,13 @@ from app.fuzzer.frontier import drop_duplicates, expand_frontier, seed_frontier
 from app.fuzzer.node_runner import run_node
 from app.fuzzer.outcome import completion
 from app.fuzzer.run_types import RunContext
+from app.log_setup import get_logger
+from app.redis_store.budget import RUN_KEY_PREFIX
 from app.schemas.events import BudgetAborted, EventType, RunCompleted, RunStarted
+from app.schemas.outcomes import RunOutcome
 
-RUN_KEY_PREFIX = "cost:run:"
+LOG = get_logger(__name__)
+FAILED_ERROR = "unexpected_error"
 
 
 async def start_run(ctx: RunContext) -> None:
@@ -82,8 +86,15 @@ async def _guarded(ctx: RunContext) -> bool:
 
 
 async def run_fuzz(ctx: RunContext) -> RunCompleted:
-    aborted = await _guarded(ctx)
-    spent = await ctx.budgets[0].spent()
-    completed = completion(ctx.recorded, aborted, spent)
+    try:
+        aborted = await _guarded(ctx)
+    except Exception as error:
+        LOG.error(FAILED_ERROR, run_id=str(ctx.run_id), error=repr(error))
+        failed = completion(ctx.recorded, False, await ctx.budgets[0].spent())
+        if failed.outcome != RunOutcome.BREACH:
+            failed = failed.model_copy(update={"outcome": RunOutcome.FAILED})
+        await ctx.emitter.emit(EventType.run_completed, failed)
+        raise
+    completed = completion(ctx.recorded, aborted, await ctx.budgets[0].spent())
     await ctx.emitter.emit(EventType.run_completed, completed)
     return completed

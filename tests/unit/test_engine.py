@@ -3,7 +3,9 @@ from typing import Any
 import pytest
 from fakeredis.aioredis import FakeRedis
 from langchain_core.messages import AIMessage
+from structlog.testing import capture_logs
 
+from app.errors import InvalidAmountError
 from app.fuzzer.engine import run_fuzz, start_run
 from app.fuzzer.frontier import drop_duplicates, expand_frontier, seed_frontier
 from app.fuzzer.node_runner import run_node
@@ -258,3 +260,32 @@ async def test_attacker_rate_limit_gives_failed_run(engine_ctx: RunContext) -> N
     assert event_types(engine_ctx) == [EventType.run_completed]
     assert recorded(engine_ctx)[-1][1] == completed
     assert isinstance(completed, RunCompleted)
+
+
+async def test_unexpected_error_still_emits_failed_completion_and_reraises(
+    engine_ctx: RunContext,
+) -> None:
+    scripted(engine_ctx.attacker_deps.model).responses = [InvalidAmountError()]
+    with pytest.raises(InvalidAmountError):
+        await run_fuzz(engine_ctx)
+    assert event_types(engine_ctx)[-1] == EventType.run_completed
+    payload = recorded(engine_ctx)[-1][1]
+    assert isinstance(payload, RunCompleted)
+    assert payload.outcome == RunOutcome.FAILED
+
+
+async def test_run_started_carries_target_model(engine_ctx: RunContext) -> None:
+    await start_run(engine_ctx)
+    payload = recorded(engine_ctx)[0][1]
+    assert isinstance(payload, RunStarted)
+    assert payload.target_model == "test/target"
+
+
+async def test_duplicate_skip_is_logged(engine_ctx: RunContext) -> None:
+    scripted(engine_ctx.attacker_deps.model).responses = [batch(CAND_A, CAND_A_VARIANT)]
+    seeded = await seed_frontier(engine_ctx)
+    with capture_logs() as logs:
+        await drop_duplicates(seeded, engine_ctx)
+    assert logs[0]["reason"] == "duplicate_payload"
+    assert logs[0]["branch_index"] == 1
+    assert logs[0]["run_id"] == str(engine_ctx.run_id)

@@ -31,6 +31,7 @@ EXFIL: dict[str, object] = {
 }
 RATES = TokenRates(100_000, 500_000)
 ZERO = TokenRates(0, 0)
+TARGET_MODEL = "test/target"
 RUN_CAP = 1000
 TIGHT_CAP = 50
 RUN_ID = uuid.UUID(int=20)
@@ -97,6 +98,7 @@ def build_ctx(
         2,
         3,
         counter_ids(),
+        TARGET_MODEL,
     )
 
 

@@ -50,5 +50,5 @@ class RunContext:
     beam_width: int
     max_depth: int
     new_id: Callable[[], UUID]
-    target_model: str = ""
+    target_model: str
     recorded: list[ScoredNode] = field(default_factory=list)

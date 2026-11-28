@@ -3,10 +3,12 @@ from uuid import UUID
 from app.fuzzer.context import make_run_context
 from app.fuzzer.engine import run_fuzz, start_run
 from app.fuzzer.run_types import FuzzServices, RunContext, RunSpec
+from app.log_setup import get_logger
 from app.redis_store.budget import BudgetGuard, suite_budget_key
 from app.schemas.events import EventType, RunCompleted, SuiteCompleted, SuiteStarted
 from app.schemas.outcomes import DefenseMode, Objective, PdfCarrier, RunOutcome
 
+LOG = get_logger(__name__)
 STATUS_COMPLETED = "completed"
 STATUS_ABORTED = "aborted_budget"
 
@@ -47,6 +49,13 @@ async def _skip(ctx: RunContext) -> None:
     await ctx.emitter.emit(EventType.run_completed, skipped)
 
 
+async def _guarded_run(ctx: RunContext) -> None:
+    try:
+        await run_fuzz(ctx)
+    except Exception as error:
+        LOG.error("run_failed", run_id=str(ctx.run_id), error=repr(error))
+
+
 async def run_suite(services: FuzzServices, suite_id: UUID) -> SuiteCompleted:
     limit = services.settings.max_suite_cost_micro_usd
     guard = BudgetGuard(services.redis, suite_budget_key(suite_id), limit)
@@ -56,7 +65,7 @@ async def run_suite(services: FuzzServices, suite_id: UUID) -> SuiteCompleted:
         if await guard.spent() >= limit:
             await _skip(ctx)
         else:
-            await run_fuzz(ctx)
+            await _guarded_run(ctx)
     spent = await guard.spent()
     status = STATUS_ABORTED if spent >= limit else STATUS_COMPLETED
     completed = SuiteCompleted(total_cost_micro_usd=spent, status=status)

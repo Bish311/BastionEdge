@@ -7,12 +7,15 @@ from app.errors import BudgetExceededError
 DEFAULT_TTL_SECONDS = 86400
 
 
+RUN_KEY_PREFIX = "cost:run:"
+
+
 def suite_budget_key(suite_id: UUID) -> str:
     return f"cost:suite:{suite_id}"
 
 
 def run_budget_key(run_id: UUID) -> str:
-    return f"cost:run:{run_id}"
+    return f"{RUN_KEY_PREFIX}{run_id}"
 
 
 class BudgetGuard:
