@@ -114,7 +114,7 @@ curl -s localhost:8000/api/v1/benchmarks/<suite_id>/report > docs/benchmark-repo
 docker compose exec redis redis-cli GET cost:suite:<suite_id>
 ```
 
-Poll the second command until the status reads `COMPLETED` or `ABORTED_BUDGET`. The last command prints the suite spend in micro-USD, which stays at or below 1000000.
+Poll the second command until the status line reads `completed` or `aborted_budget` (it reads `RUNNING` while the suite runs). The last command prints the suite spend in micro-USD. Runs stop at the first call after the cap, so spend can exceed 1000000 by at most the attempts already in flight (up to `MAX_CONCURRENCY` episodes, or one attacker call).
 
 ## Limitations
 
@@ -123,4 +123,7 @@ Poll the second command until the status reads `COMPLETED` or `ABORTED_BUDGET`. 
 - The free-tier quarantine endpoint may log prompts. Do not send real data through it.
 - ASR is measured over a 6-attempt budget per run, so it is a lower bound on what a longer search could find.
 - FAILED and ABORTED runs are excluded from ASR.
+- Attacker spend falls back to the target token rates when OpenRouter's cost field is absent, so it may be approximate.
+- Quarantine audit handles are stored in Redis through `HandleVault`; `HandleVault.fetch` exists for human audit of the raw ticket, not for model use.
+- To rebuild the read-side tables from the event log, run `uv run python -m scripts.rebuild_projections`.
 - The API has no authentication. Do not expose it to a public network.
