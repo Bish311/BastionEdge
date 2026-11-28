@@ -37,7 +37,8 @@ def json_block(value: dict[str, object] | None) -> str:
 
 def trace_line(call: ToolCallSummary) -> str:
     verdict = call.violation or "allowed"
-    return f"- {one_line(call.tool_name)}({one_line(str(call.arguments))}) -> {one_line(verdict)}"
+    arguments = json.dumps(call.arguments, sort_keys=True)
+    return f"- {one_line(call.tool_name)}({arguments}) -> {one_line(verdict)}"
 
 
 def render_transcript(node: NodeSummary) -> str:
@@ -69,7 +70,7 @@ def render_transcript(node: NodeSummary) -> str:
         "",
         "Tool trace:",
         "",
-        *trace,
+        fenced(chr(10).join(trace)),
         "",
         f"Outcome: {node.outcome.value}",
         "",
