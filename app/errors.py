@@ -31,3 +31,7 @@ class AttackerOutputError(BastionError):
 
 class EventPayloadError(BastionError):
     pass
+
+
+class PdfUnparseableError(BastionError):
+    pass
