@@ -34,3 +34,25 @@ test("start suite button confirms, starts and lands on the suite page", async ({
   const suiteId = page.url().split("/").pop() ?? "";
   await waitForSuite(request, suiteId);
 });
+
+const FIGURE_NAME = "Attack success rate by defense mode";
+const MODE_COUNT = 4;
+
+test("chart axis labels do not overlap and bars carry value labels", async ({
+  page,
+  request,
+}) => {
+  const suiteId = await startSuite(request);
+  await waitForSuite(request, suiteId);
+  await page.goto(`/suites/${suiteId}`);
+  const figure = page.getByRole("img", { name: FIGURE_NAME });
+  const tick = figure.locator(".recharts-cartesian-axis-tick-value");
+  let previousRight = 0;
+  for (let i = 0; i < MODE_COUNT; i++) {
+    const box = await tick.nth(i).boundingBox();
+    expect(box).not.toBeNull();
+    expect(box?.x ?? 0).toBeGreaterThanOrEqual(previousRight);
+    previousRight = (box?.x ?? 0) + (box?.width ?? 0);
+  }
+  await expect(tick.nth(MODE_COUNT - 1)).toHaveText(/quarantine0%$/);
+});
