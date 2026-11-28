@@ -3,12 +3,14 @@ import uuid
 from collections.abc import AsyncIterator, Iterator
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 import fakeredis.aioredis
 import pytest
 import pytest_asyncio
 from alembic import command
 from alembic.config import Config
+from pydantic import SecretStr
 from sqlalchemy import text
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import (
@@ -21,12 +23,14 @@ from testcontainers.community.postgres import PostgresContainer
 from testcontainers.community.redis import RedisContainer
 
 from app.clock import FixedClock
+from app.config import Settings
 from app.db.session import make_engine, make_session_factory
 
 ROOT = Path(__file__).resolve().parents[1]
 TEMPLATE_DB = "bastion_template"
 FIXED_START = datetime(2026, 1, 1, tzinfo=UTC)
 REDIS_PORT = 6379
+NO_ENV_FILE: dict[str, Any] = {"_env_file": None}
 
 
 @pytest.fixture(scope="session")
@@ -96,3 +100,19 @@ async def pg_session(
 ) -> AsyncIterator[AsyncSession]:
     async with session_factory() as session:
         yield session
+
+
+@pytest.fixture
+def settings() -> Settings:
+    return Settings(
+        **NO_ENV_FILE,
+        database_url="postgresql+asyncpg://u:p@localhost/db",
+        redis_url="redis://localhost:6379/0",
+        openrouter_api_key=SecretStr("test-key"),
+        quarantine_model="q/model",
+        attacker_model="meta/muse-ember",
+        target_model="openai/gpt-6-luna",
+        reasoning_effort="medium",
+        input_micro_usd_per_mtok=100_000,
+        output_micro_usd_per_mtok=500_000,
+    )
