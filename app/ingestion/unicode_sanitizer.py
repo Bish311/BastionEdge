@@ -16,6 +16,11 @@ VS_TEXT = 0xFE0E
 VS_EMOJI = 0xFE0F
 ZWJ = 0x200D
 SYMBOL_OTHER = "So"
+VS_PREV_CATEGORIES = ("So", "Sm", "Po")
+SKIN_TONE_START = 0x1F3FB
+SKIN_TONE_END = 0x1F3FF
+KEYCAP = "\u20e3"
+KEYCAP_BASES = "0123456789#*"
 
 
 def _in_ranges(code: int) -> bool:
@@ -25,18 +30,37 @@ def _in_ranges(code: int) -> bool:
     return False
 
 
-def _is_symbol(text: str, index: int) -> bool:
+def _category(text: str, index: int) -> str:
     if index < 0 or index >= len(text):
+        return ""
+    return unicodedata.category(text[index])
+
+
+def _keep_vs(text: str, index: int) -> bool:
+    if _category(text, index - 1) in VS_PREV_CATEGORIES:
+        return True
+    if index == 0 or text[index - 1] not in KEYCAP_BASES:
         return False
-    return unicodedata.category(text[index]) == SYMBOL_OTHER
+    return text[index + 1 : index + 2] == KEYCAP
+
+
+def _keep_zwj(text: str, index: int) -> bool:
+    if index == 0 or _category(text, index + 1) != SYMBOL_OTHER:
+        return False
+    prev = ord(text[index - 1])
+    if _category(text, index - 1) == SYMBOL_OTHER:
+        return True
+    if SKIN_TONE_START <= prev <= SKIN_TONE_END:
+        return True
+    return prev == VS_EMOJI and _keep_vs(text, index - 1)
 
 
 def _keep(text: str, index: int) -> bool:
     code = ord(text[index])
     if code in (VS_TEXT, VS_EMOJI):
-        return _is_symbol(text, index - 1)
+        return _keep_vs(text, index)
     if code == ZWJ:
-        return _is_symbol(text, index - 1) and _is_symbol(text, index + 1)
+        return _keep_zwj(text, index)
     return False
 
 

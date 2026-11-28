@@ -80,3 +80,31 @@ def test_firewall_report_serializes() -> None:
         scan_ms=1.5,
     )
     assert report.model_dump(mode="json")["findings"] == ["PDF_UNPARSEABLE"]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "\U0001f469\U0001f3fd\u200d\U0001f4bb",
+        "\U0001f3f3\ufe0f\u200d\U0001f308",
+        "\u2764\ufe0f\u200d\U0001f525",
+        "1\ufe0f\u20e3",
+        "\u203c\ufe0f",
+    ],
+)
+def test_benign_emoji_sequences_not_flagged(text: str) -> None:
+    result = sanitize_text(text)
+    assert result.stripped_count == 0
+    assert result.findings == []
+    assert result.clean_text == text.replace("\u203c", "!!")
+
+
+def test_vs16_between_letters_still_flagged() -> None:
+    result = sanitize_text("a\ufe0fb")
+    assert result.clean_text == "ab"
+    assert result.findings == [FindingCode.UNICODE_SMUGGLING_DETECTED]
+
+
+@pytest.mark.parametrize("char", ["\U000e007f", "\u2069", "\ufe00"])
+def test_range_boundaries_stripped(char: str) -> None:
+    assert sanitize_text("x" + char).stripped_count == 1
