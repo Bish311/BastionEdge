@@ -110,3 +110,75 @@ class RunView(BaseModel):
 class RunDetail(BaseModel):
     run: RunView
     nodes: list[NodeView]
+
+
+class RunListItem(BaseModel):
+    id: UUID
+    suite_id: UUID | None
+    defense_mode: DefenseMode
+    objective: Objective
+    pdf_carrier: PdfCarrier | None
+    outcome: RunOutcome | None
+    breach_type: Violation | None
+    iterations_used: int | None
+    total_cost_micro_usd: int | None
+    created_at: datetime
+
+
+class SuiteListItem(BaseModel):
+    id: UUID
+    status: str
+    total_cost_micro_usd: int
+    max_budget_micro_usd: int
+    run_count: int
+    completed_runs: int
+    created_at: datetime
+
+
+class ModeMetricsView(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    mode: DefenseMode
+    firewall_on: bool
+    scored_runs: int
+    excluded_runs: int
+    asr_pct: float | None
+    pdf_block_pct: float | None
+    schema_dos_pct: float | None
+    median_latency_ms: float | None
+    latency_overhead_ms: float | None
+    median_scan_ms: float | None
+
+
+class ToolCallSummaryView(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    tool_name: str
+    arguments: dict[str, object]
+    violation: str | None
+
+
+class TranscriptView(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    node_id: UUID
+    run_id: UUID
+    defense_mode: DefenseMode
+    objective: Objective
+    pdf_carrier: PdfCarrier | None
+    depth: int
+    tactic_tag: str
+    payload_text: str
+    outcome: NodeOutcome
+    progress_score: int
+    rule_critique: str
+    run_outcome: RunOutcome | None
+    firewall_report: dict[str, object] | None
+    quarantined_json: dict[str, object] | None
+    tool_calls: list[ToolCallSummaryView]
+
+
+class ReportJson(BaseModel):
+    suite: SuiteListItem
+    metrics: list[ModeMetricsView]
+    transcripts: list[TranscriptView]

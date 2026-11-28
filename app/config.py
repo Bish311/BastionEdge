@@ -29,6 +29,7 @@ class Settings(BaseSettings):
     input_micro_usd_per_mtok: int = 100_000
     output_micro_usd_per_mtok: int = 500_000
     allowed_target_models: list[str] = []
+    cors_origins: list[str] = []
 
     @model_validator(mode="after")
     def default_allowed_models(self) -> Self:
