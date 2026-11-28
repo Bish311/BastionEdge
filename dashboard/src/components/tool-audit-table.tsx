@@ -16,7 +16,7 @@ export function ToolAuditTable({ calls }: { calls: ToolCallView[] }) {
     return <span className="text-muted-foreground">none</span>;
   }
   return (
-    <Table>
+    <Table className="min-w-[32rem]">
       <TableHeader>
         <TableRow>
           <TableHead>Tool</TableHead>

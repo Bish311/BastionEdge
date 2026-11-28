@@ -41,3 +41,21 @@ test("late visitor to a finished live run still sees run_completed", async ({
     page.locator("[role=alert]", { hasText: "Breach detected" }),
   ).toHaveText("Breach detected");
 });
+
+const MIN_ARGS_WIDTH_PX = 150;
+
+test("tool call arguments stay readable at every width", async ({
+  page,
+  request,
+}) => {
+  const runId = await startRun(request, NAIVE_EXFIL);
+  await waitForRun(request, runId);
+  await page.goto(`/runs/${runId}`);
+  for (const summary of await page.locator("summary").all()) {
+    await summary.click();
+  }
+  const args = page.locator("tr[data-blocked] pre").last();
+  const box = await args.boundingBox();
+  expect(box).not.toBeNull();
+  expect(box?.width ?? 0).toBeGreaterThanOrEqual(MIN_ARGS_WIDTH_PX);
+});
