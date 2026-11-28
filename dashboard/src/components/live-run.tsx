@@ -11,7 +11,11 @@ import {
   summarizeMessage,
   toStreamMessage,
 } from "@/lib/live-run";
-import type { EventSourceLike, LiveRunState, StreamMessage } from "@/lib/live-run";
+import type {
+  EventSourceLike,
+  LiveRunState,
+  StreamMessage,
+} from "@/lib/live-run";
 
 type Action =
   | { type: "message"; message: StreamMessage }
@@ -68,8 +72,10 @@ export function LiveRun({
     <section className="space-y-4">
       <h1 className="text-xl font-semibold">Run {runId}</h1>
       <p className="flex items-center gap-3 text-sm">
-        <span>{STATUS_TEXT[state.status]}</span>
-        {state.outcome === null ? null : <OutcomeBadge outcome={state.outcome} />}
+        <span role="status">{STATUS_TEXT[state.status]}</span>
+        {state.outcome === null ? null : (
+          <OutcomeBadge outcome={state.outcome} />
+        )}
       </p>
       {state.breach ? (
         <Alert variant="destructive" role="alert">
@@ -82,7 +88,9 @@ export function LiveRun({
           return (
             <li key={index} className="flex flex-wrap gap-2">
               <span className="font-mono">{message.event}</span>
-              {nodeId === null ? null : <span className="text-muted-foreground">{nodeId}</span>}
+              {nodeId === null ? null : (
+                <span className="text-muted-foreground">{nodeId}</span>
+              )}
               {text === "" ? null : <span>{text}</span>}
             </li>
           );

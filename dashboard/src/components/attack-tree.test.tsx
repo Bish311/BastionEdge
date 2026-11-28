@@ -31,9 +31,9 @@ const HOSTILE: NodeView = {
   ],
 };
 
-test("attack tree never puts a raw bidi override in the DOM", () => {
+test("attack tree uses no headings under the page title", () => {
   render(<AttackTree roots={buildAttackTree(RUN_DETAIL_BREACH.nodes)} />);
-  expect(document.body.textContent).not.toContain(BIDI);
+  expect(screen.queryAllByRole("heading")).toHaveLength(0);
 });
 
 test("every attacker-influenced field is revealed, never raw", () => {

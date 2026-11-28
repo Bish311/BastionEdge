@@ -1,12 +1,7 @@
 import { Badge } from "@/components/ui/badge";
-import type { FindingCode, FirewallReport } from "@/lib/api-client";
-import { FINDING_LABELS } from "@/lib/finding-labels";
-import { formatMs, revealInvisible } from "@/lib/format";
-
-function findingLabel(code: FindingCode): string {
-  const label: string | undefined = FINDING_LABELS[code];
-  return label ?? revealInvisible(code);
-}
+import type { FirewallReport } from "@/lib/api-client";
+import { findingLabel } from "@/lib/finding-labels";
+import { formatMs } from "@/lib/format";
 
 export function FirewallFindings({
   report,

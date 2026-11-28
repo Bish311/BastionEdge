@@ -1,6 +1,7 @@
 import { act, render, screen } from "@testing-library/react";
 import { expect, test } from "vitest";
 import { LiveRun } from "@/components/live-run";
+import { STREAM_EVENTS } from "@/lib/live-run";
 import { FakeEventSource } from "@/test/fake-event-source";
 
 function setup() {
@@ -20,8 +21,17 @@ test("live run shows breach banner and closes the stream on completion", async (
   expect(source.closed).toBe(true);
 });
 
-test("registers one listener per stream event", () => {
-  expect(setup().listenerCount()).toBe(8);
+test("registers exactly one listener per stream event", () => {
+  const source = setup();
+  for (const event of STREAM_EVENTS) {
+    expect(source.listenerCount(event)).toBe(1);
+  }
+  expect(source.listenerCount()).toBe(STREAM_EVENTS.length);
+});
+
+test("connection status is a status region", () => {
+  setup();
+  expect(screen.getByRole("status")).toHaveTextContent("Connecting…");
 });
 
 test("shows connecting before any message", () => {
@@ -34,14 +44,18 @@ test("connection loss shows reconnecting, then recovers on the next message", as
   act(() => source.emit("run_started", 1, {}));
   expect(await screen.findByText("Live")).toBeVisible();
   act(() => source.fail());
-  expect(await screen.findByText("Connection lost, reconnecting…")).toBeVisible();
+  expect(
+    await screen.findByText("Connection lost, reconnecting…"),
+  ).toBeVisible();
   act(() => source.emit("node_executed", 2, {}));
   expect(await screen.findByText("Live")).toBeVisible();
 });
 
 test("closes the stream on unmount", () => {
   const source = new FakeEventSource();
-  const view = render(<LiveRun runId="r1" url="/s" createEventSource={() => source} />);
+  const view = render(
+    <LiveRun runId="r1" url="/s" createEventSource={() => source} />,
+  );
   view.unmount();
   expect(source.closed).toBe(true);
 });
