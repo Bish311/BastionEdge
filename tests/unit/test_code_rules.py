@@ -1,0 +1,140 @@
+import ast
+import io
+import re
+import tokenize
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+BANNED_NODES = (ast.ListComp, ast.DictComp, ast.SetComp, ast.GeneratorExp, ast.Lambda)
+BANNED_CALLS = ["print", "map", "filter", "reduce"]
+LINE_LIMIT = 100
+EXEMPT_DATA_FILES = [
+    "app/db/models.py",
+    "app/fuzzer/attacker_prompts.py",
+    "app/fuzzer/objectives.py",
+    "app/targets/prompts.py",
+    "app/targets/tool_specs.py",
+]
+EXEMPT_DATA_GLOBS = ["app/schemas/*.py"]
+WORD_MARKERS = ["FO" + "O", "BA" + "R"]
+SUBSTRING_MARKERS = ["TO" + "DO", "FIX" + "ME", "HA" + "CK", "XX" + "X", "lo" + "rem"]
+
+
+def collect_files(folder: str) -> list[Path]:
+    found = []
+    for path in sorted((ROOT / folder).rglob("*.py")):
+        if "__pycache__" in path.parts:
+            continue
+        found.append(path)
+    return found
+
+
+def rel(path: Path) -> str:
+    return path.relative_to(ROOT).as_posix()
+
+
+def exempt_paths() -> list[str]:
+    exempt = list(EXEMPT_DATA_FILES)
+    for pattern in EXEMPT_DATA_GLOBS:
+        for path in ROOT.glob(pattern):
+            exempt.append(rel(path))
+    return exempt
+
+
+def find_nodes(files: list[Path], banned: tuple[type, ...]) -> list[str]:
+    hits = []
+    for path in files:
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, banned):
+                hits.append(f"{rel(path)}:{getattr(node, 'lineno', 0)}")
+    return hits
+
+
+def find_calls(files: list[Path], names: list[str]) -> list[str]:
+    hits = []
+    for path in files:
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call):
+                continue
+            if isinstance(node.func, ast.Name) and node.func.id in names:
+                hits.append(f"{rel(path)}:{node.lineno}")
+    return hits
+
+
+def find_comments(files: list[Path]) -> list[str]:
+    hits = []
+    for path in files:
+        source = path.read_text(encoding="utf-8")
+        for token in tokenize.generate_tokens(io.StringIO(source).readline):
+            if token.type == tokenize.COMMENT:
+                hits.append(f"{rel(path)}:{token.start[0]}")
+    return hits
+
+
+def find_docstrings(files: list[Path]) -> list[str]:
+    hits = []
+    holders = (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
+    for path in files:
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, holders) and ast.get_docstring(node) is not None:
+                hits.append(rel(path))
+    return hits
+
+
+def oversized_files(files: list[Path], limit: int, exempt: list[str]) -> list[str]:
+    hits = []
+    for path in files:
+        if rel(path) in exempt:
+            continue
+        count = len(path.read_text(encoding="utf-8").splitlines())
+        if count > limit:
+            hits.append(f"{rel(path)}:{count}")
+    return hits
+
+
+def find_markers(
+    files: list[Path], substrings: list[str], words: list[str]
+) -> list[str]:
+    hits = []
+    for path in files:
+        text = path.read_text(encoding="utf-8")
+        for marker in substrings:
+            if re.search(re.escape(marker), text, re.IGNORECASE):
+                hits.append(f"{rel(path)}:{marker}")
+        for word in words:
+            if re.search(r"\b" + re.escape(word) + r"\b", text, re.IGNORECASE):
+                hits.append(f"{rel(path)}:{word}")
+    return hits
+
+
+APP_FILES = collect_files("app")
+SOURCE_FILES = APP_FILES + collect_files("tests")
+
+
+def test_source_files_are_discovered() -> None:
+    assert APP_FILES != []
+    assert Path(__file__).resolve() in SOURCE_FILES
+
+
+def test_no_comprehensions_or_lambdas() -> None:
+    assert find_nodes(SOURCE_FILES, BANNED_NODES) == []
+
+
+def test_no_banned_calls() -> None:
+    assert find_calls(SOURCE_FILES, BANNED_CALLS) == []
+
+
+def test_no_comments_or_docstrings() -> None:
+    assert find_comments(SOURCE_FILES) == []
+    assert find_docstrings(SOURCE_FILES) == []
+
+
+def test_logic_files_under_100_lines() -> None:
+    assert oversized_files(APP_FILES, LINE_LIMIT, exempt_paths()) == []
+
+
+def test_no_placeholder_markers() -> None:
+    assert find_markers(SOURCE_FILES, SUBSTRING_MARKERS, WORD_MARKERS) == []
