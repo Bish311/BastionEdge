@@ -1,5 +1,5 @@
 import { http, HttpResponse } from "msw";
-import { describe, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import {
   ApiError,
   apiBaseUrl,
@@ -30,6 +30,11 @@ const HTTP_SERVER_ERROR = 500;
 const HTTP_ACCEPTED = 202;
 
 describe("api client", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
   test("listSuites returns typed suites", async () => {
     server.use(
       http.get(`${BASE}/api/v1/benchmarks`, () =>
@@ -152,7 +157,40 @@ describe("api client", () => {
         detail: "API base URL is not configured",
       }),
     );
-    vi.unstubAllEnvs();
+  });
+
+  test("apiBaseUrl uses the server variable when there is no window", () => {
+    vi.stubGlobal("window", undefined);
+    vi.stubEnv("API_BASE_URL", "http://api:8000");
+    expect(apiBaseUrl()).toBe("http://api:8000");
+  });
+
+  test("link builders use the browser base even on the server", () => {
+    vi.stubGlobal("window", undefined);
+    vi.stubEnv("API_BASE_URL", "http://api:8000");
+    expect(streamUrl(RUN_BREACH_ID)).toBe(
+      `${BASE}/api/v1/runs/${RUN_BREACH_ID}/stream`,
+    );
+    expect(markdownReportUrl(SUITE_ID)).toBe(
+      `${BASE}/api/v1/benchmarks/${SUITE_ID}/report`,
+    );
+  });
+
+  test("link builders throw when the browser base is unset", () => {
+    vi.stubEnv("NEXT_PUBLIC_API_BASE_URL", "");
+    expect(() => streamUrl(RUN_BREACH_ID)).toThrowError(
+      expect.objectContaining({ status: 0 }),
+    );
+  });
+
+  test("2xx with a non-JSON body becomes ApiError", async () => {
+    server.use(
+      http.get(`${BASE}/api/v1/benchmarks`, () => new HttpResponse("<html>")),
+    );
+    await expect(listSuites()).rejects.toMatchObject({
+      status: 200,
+      detail: "invalid JSON response",
+    });
   });
 
   test("url builders point at the API", () => {

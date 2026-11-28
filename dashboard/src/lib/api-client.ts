@@ -44,13 +44,23 @@ export class ApiError extends Error {
   }
 }
 
-export function apiBaseUrl(): string {
-  const base =
-    typeof window === "undefined"
-      ? process.env.API_BASE_URL
-      : process.env.NEXT_PUBLIC_API_BASE_URL;
+const BASE_URL_MISSING = "API base URL is not configured";
+
+export function browserBaseUrl(): string {
+  const base = process.env.NEXT_PUBLIC_API_BASE_URL;
   if (!base) {
-    throw new ApiError(NETWORK_ERROR_STATUS, "API base URL is not configured");
+    throw new ApiError(NETWORK_ERROR_STATUS, BASE_URL_MISSING);
+  }
+  return base;
+}
+
+export function apiBaseUrl(): string {
+  if (typeof window !== "undefined") {
+    return browserBaseUrl();
+  }
+  const base = process.env.API_BASE_URL;
+  if (!base) {
+    throw new ApiError(NETWORK_ERROR_STATUS, BASE_URL_MISSING);
   }
   return base;
 }
@@ -68,7 +78,12 @@ function detailText(body: unknown, fallback: string): string {
   }
   const messages: string[] = [];
   for (const item of detail) {
-    if (typeof item?.msg === "string") {
+    if (
+      typeof item === "object" &&
+      item !== null &&
+      "msg" in item &&
+      typeof item.msg === "string"
+    ) {
       messages.push(item.msg);
     }
   }
@@ -92,7 +107,11 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     const body: unknown = await response.json().catch(() => null);
     throw new ApiError(response.status, detailText(body, response.statusText));
   }
-  return (await response.json()) as T;
+  try {
+    return (await response.json()) as T;
+  } catch {
+    throw new ApiError(response.status, "invalid JSON response");
+  }
 }
 
 function postJson<T>(path: string, body: unknown): Promise<T> {
@@ -145,11 +164,11 @@ export function scanPdf(
 }
 
 export function streamUrl(runId: string): string {
-  return `${apiBaseUrl()}/api/v1/runs/${runId}/stream`;
+  return `${browserBaseUrl()}/api/v1/runs/${runId}/stream`;
 }
 
 export function markdownReportUrl(suiteId: string): string {
-  return `${apiBaseUrl()}/api/v1/benchmarks/${suiteId}/report`;
+  return `${browserBaseUrl()}/api/v1/benchmarks/${suiteId}/report`;
 }
 
 export function startRun(body: RunRequest): Promise<RunAccepted> {

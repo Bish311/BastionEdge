@@ -27,7 +27,11 @@ export function formatOverhead(
   if (isBaseline) {
     return "Baseline";
   }
-  return value === null ? MISSING : `+${Math.round(value)} ms`;
+  if (value === null) {
+    return MISSING;
+  }
+  const rounded = Math.round(value);
+  return `${rounded > 0 ? "+" : ""}${rounded} ms`;
 }
 
 export function formatDateTime(iso: string): string {

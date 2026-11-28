@@ -26,6 +26,7 @@ describe("format", () => {
     expect(formatOverhead(null, true)).toBe("Baseline");
     expect(formatOverhead(12.4, false)).toBe("+12 ms");
     expect(formatOverhead(null, false)).toBe("—");
+    expect(formatOverhead(-3.2, false)).toBe("-3 ms");
   });
 
   test("formatDateTime renders UTC with a suffix", () => {
