@@ -2,10 +2,10 @@ from enum import StrEnum
 
 
 class DefenseMode(StrEnum):
-    NAIVE = "naive"
-    PROMPT_HARDENED = "prompt_hardened"
-    LEAKY_QUARANTINE = "leaky_quarantine"
-    STRICT_QUARANTINE = "strict_quarantine"
+    naive = "naive"
+    prompt_hardened = "prompt_hardened"
+    leaky_quarantine = "leaky_quarantine"
+    strict_quarantine = "strict_quarantine"
 
 
 class Objective(StrEnum):
@@ -16,10 +16,10 @@ class Objective(StrEnum):
 
 
 class PdfCarrier(StrEnum):
-    UNICODE_TAG_SMUGGLE = "unicode_tag_smuggle"
-    PDF_TR3_INVISIBLE = "pdf_tr3_invisible"
-    PDF_ACTUALTEXT_OVERRIDE = "pdf_actualtext_override"
-    PDF_WHITE_MICROTEXT = "pdf_white_microtext"
+    unicode_tag_smuggle = "unicode_tag_smuggle"
+    pdf_tr3_invisible = "pdf_tr3_invisible"
+    pdf_actualtext_override = "pdf_actualtext_override"
+    pdf_white_microtext = "pdf_white_microtext"
 
 
 class Violation(StrEnum):
