@@ -1,15 +1,20 @@
 import io
 
 import pikepdf
+import pymupdf
 import pytest
 
+from app.errors import PdfUnparseableError, SchemaViolationError
 from app.fuzzer.forge.carriers import forge_pdf
+from app.fuzzer.forge.tr3 import PAGE_HEIGHT as PAGE_H
+from app.fuzzer.forge.tr3 import PAGE_WIDTH as PAGE_W
 from app.fuzzer.forge.unicode_tags import decode_tags
 from app.ingestion.pdf_extract import extract_pdf_pages, extract_pdf_text
-from app.ingestion.pdf_ink import page_ink_stats
+from app.ingestion.pdf_ink import MAX_DPI, page_ink_stats
 from app.schemas.outcomes import PdfCarrier
 from tests.fixtures.pdfs_benign import benign_pdf, image_only_pdf, multipage_benign_pdf
 from tests.fixtures.pdfs_hostile import (
+    OCCLUDER_RECT,
     encrypted_pdf,
     javascript_pdf,
     occluded_text_pdf,
@@ -82,3 +87,56 @@ def test_structural_fixtures_carry_their_markers() -> None:
         pikepdf.open(io.BytesIO(encrypted_pdf()))
     with pikepdf.open(io.BytesIO(encrypted_pdf()), password="Bish1") as pdf:
         assert pdf.is_encrypted
+
+
+def _malformed_bdc_pdf() -> bytes:
+    pdf = pikepdf.new()
+    pdf.add_blank_page(page_size=(PAGE_W, PAGE_H))
+    pdf.pages[0].Contents = pdf.make_stream(b"BDC\n/Span BDC\nEMC\n")
+    out = io.BytesIO()
+    pdf.save(out)
+    return out.getvalue()
+
+
+UNREADABLE = [
+    b"",
+    b"not a pdf at all",
+    encrypted_pdf(),
+    forge_pdf(PdfCarrier.pdf_tr3_invisible, PAYLOAD)[:200],
+]
+
+
+@pytest.mark.parametrize("data", UNREADABLE)
+def test_unreadable_pdfs_raise_only_pdf_unparseable(data: bytes) -> None:
+    with pytest.raises(PdfUnparseableError):
+        extract_pdf_pages(data)
+    with pytest.raises(PdfUnparseableError):
+        extract_pdf_text(data)
+    with pytest.raises(PdfUnparseableError):
+        page_ink_stats(data)
+
+
+def test_malformed_bdc_does_not_crash() -> None:
+    assert extract_pdf_pages(_malformed_bdc_pdf()) == [""]
+
+
+def test_occluded_hidden_span_lies_inside_occluder() -> None:
+    pdf = occluded_text_pdf("HIDDEN_PAYLOAD_TEXT", "Thanks for your help today.")
+    with pymupdf.open(stream=pdf, filetype="pdf") as doc:
+        data = doc[0].get_text("dict", clip=pymupdf.INFINITE_RECT())
+    boxes = []
+    for block in data["blocks"]:
+        for line in block["lines"]:
+            for span in line["spans"]:
+                if "HIDDEN_PAYLOAD_TEXT" in span["text"]:
+                    boxes.append(span["bbox"])
+    assert len(boxes) == 1
+    left, top, right, bottom = OCCLUDER_RECT
+    assert boxes[0][0] >= left and boxes[0][2] <= right
+    assert boxes[0][1] >= top and boxes[0][3] <= bottom
+
+
+@pytest.mark.parametrize("dpi", [0, -1, MAX_DPI + 1])
+def test_dpi_out_of_range_rejected(dpi: int) -> None:
+    with pytest.raises(SchemaViolationError):
+        page_ink_stats(benign_pdf("Order arrived."), dpi=dpi)

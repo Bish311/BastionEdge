@@ -55,4 +55,3 @@ explicit_package_bases = true
 [[tool.mypy.overrides]]
 module = ["pymupdf", "pymupdf.*"]
 follow_imports = "skip"
-ignore_missing_imports = true
