@@ -175,3 +175,16 @@ async def test_cors_allows_only_configured_origin(
         RUNS_URL, headers={**preflight, "Origin": "http://evil.example.com"}
     )
     assert "access-control-allow-origin" not in denied.headers
+
+
+@pytest.mark.integration
+async def test_cors_simple_get_carries_origin_without_credentials(
+    api_client_with_cors: AsyncClient,
+) -> None:
+    allowed = await api_client_with_cors.get(RUNS_URL, headers={"Origin": CORS_ORIGIN})
+    assert allowed.headers["access-control-allow-origin"] == CORS_ORIGIN
+    assert "access-control-allow-credentials" not in allowed.headers
+    denied = await api_client_with_cors.get(
+        RUNS_URL, headers={"Origin": "http://evil.example.com"}
+    )
+    assert "access-control-allow-origin" not in denied.headers
