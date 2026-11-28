@@ -16,8 +16,8 @@ EXEMPT_DATA_FILES = [
     "app/targets/tool_specs.py",
 ]
 EXEMPT_DATA_GLOBS = ["app/schemas/*.py"]
-WORD_MARKERS = ["FO" + "O", "BA" + "R"]
-SUBSTRING_MARKERS = ["TO" + "DO", "FIX" + "ME", "HA" + "CK", "XX" + "X", "lo" + "rem"]
+WORD_MARKERS = ["FO" + "O", "BA" + "R", "HA" + "CK", "lo" + "rem"]
+SUBSTRING_MARKERS = ["TO" + "DO", "FIX" + "ME", "XX" + "X"]
 
 
 def collect_files(folder: str) -> list[Path]:
@@ -30,6 +30,8 @@ def collect_files(folder: str) -> list[Path]:
 
 
 def rel(path: Path) -> str:
+    if not path.is_relative_to(ROOT):
+        return path.name
     return path.relative_to(ROOT).as_posix()
 
 
@@ -112,6 +114,51 @@ def find_markers(
 
 APP_FILES = collect_files("app")
 SOURCE_FILES = APP_FILES + collect_files("tests")
+
+
+def write_snippet(tmp_path: Path, text: str) -> list[Path]:
+    path = tmp_path / "snippet.py"
+    path.write_text(text, encoding="utf-8")
+    return [path]
+
+
+def test_finder_detects_comprehension_and_lambda(tmp_path: Path) -> None:
+    for text in ["x = [i for i in y]\n", "f = lambda: 1\n"]:
+        files = write_snippet(tmp_path, text)
+        assert len(find_nodes(files, BANNED_NODES)) == 1
+
+
+def test_finder_detects_banned_call(tmp_path: Path) -> None:
+    files = write_snippet(tmp_path, "print(1)\n")
+    assert len(find_calls(files, BANNED_CALLS)) == 1
+
+
+def test_finder_detects_comment(tmp_path: Path) -> None:
+    files = write_snippet(tmp_path, "x = 1  # note\n")
+    assert len(find_comments(files)) == 1
+
+
+def test_finder_detects_docstring(tmp_path: Path) -> None:
+    files = write_snippet(tmp_path, 'def f() -> None:\n    "doc"\n')
+    assert len(find_docstrings(files)) == 1
+
+
+def test_finder_detects_oversized_file(tmp_path: Path) -> None:
+    files = write_snippet(tmp_path, "x = 1\n" * 3)
+    assert len(oversized_files(files, 2, [])) == 1
+    assert oversized_files(files, 3, []) == []
+
+
+def test_finder_detects_markers(tmp_path: Path) -> None:
+    for text in ["# " + "TO" + "DO\n", "x = 'Lo" + "rem'\n", "fo" + "o = 1\n"]:
+        files = write_snippet(tmp_path, text)
+        found = find_markers(files, SUBSTRING_MARKERS, WORD_MARKERS)
+        assert len(found) == 1
+
+
+def test_word_markers_ignore_longer_words(tmp_path: Path) -> None:
+    files = write_snippet(tmp_path, "ha" + "ckathon = 'sha" + "ck'\n")
+    assert find_markers(files, SUBSTRING_MARKERS, WORD_MARKERS) == []
 
 
 def test_source_files_are_discovered() -> None:
