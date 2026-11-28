@@ -23,7 +23,9 @@ class RateLimitExhaustedError(BastionError):
 
 class AttackerOutputError(BastionError):
     def __init__(self, cost_micro_usd: int) -> None:
-        super().__init__(f"attacker produced no usable payload ({cost_micro_usd} micro-USD)")
+        super().__init__(
+            f"attacker produced no usable payload ({cost_micro_usd} micro-USD)"
+        )
         self.cost_micro_usd = cost_micro_usd
 
 

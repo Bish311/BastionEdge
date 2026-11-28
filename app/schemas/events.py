@@ -3,7 +3,7 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Any, TypeVar
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, SerializeAsAny
 
 from app.errors import EventPayloadError
 from app.schemas.outcomes import (
@@ -116,7 +116,7 @@ class NewEvent(BaseModel):
     suite_id: uuid.UUID | None = None
     run_id: uuid.UUID | None = None
     node_id: uuid.UUID | None = None
-    payload: BaseModel
+    payload: SerializeAsAny[BaseModel]
 
 
 class StoredEvent(NewEvent):

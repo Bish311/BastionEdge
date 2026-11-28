@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import BigInteger, Boolean, ForeignKey, Integer, String, Text
+from sqlalchemy import BigInteger, Boolean, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 from sqlalchemy.types import DateTime
@@ -54,7 +54,7 @@ class FuzzRun(Base):
     breach_type: Mapped[str | None] = mapped_column(String)
     iterations_used: Mapped[int] = mapped_column(Integer)
     total_cost_micro_usd: Mapped[int] = mapped_column(BigInteger)
-    avg_target_latency_ms: Mapped[int] = mapped_column(Integer)
+    avg_target_latency_ms: Mapped[float | None] = mapped_column(Float, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 

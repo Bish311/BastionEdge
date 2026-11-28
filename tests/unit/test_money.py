@@ -18,7 +18,9 @@ def test_dollars_to_cents_zero() -> None:
     assert dollars_to_cents(Decimal("0.00")) == 0
 
 
-@pytest.mark.parametrize("bad", ["abc", -5, float("nan"), float("inf"), None, True, False])
+@pytest.mark.parametrize(
+    "bad", ["abc", -5, float("nan"), float("inf"), None, True, False]
+)
 def test_dollars_to_cents_rejects_invalid(bad: object) -> None:
     with pytest.raises(InvalidAmountError):
         dollars_to_cents(bad)

@@ -14,7 +14,7 @@ from app.schemas.events import (
     StoredEvent,
 )
 from app.schemas.outcomes import NodeOutcome, RunOutcome
-from tests.integration.projections import node_event
+from tests.builders import node_event
 
 VALID_NODE = {
     "parent_node_id": None,
@@ -51,10 +51,19 @@ def test_every_event_type_has_payload_model() -> None:
     assert set(PAYLOAD_TYPES) == set(EventType)
 
 
-def test_payload_as_rejects_wrong_type() -> None:
+def test_payload_as_returns_matching_and_rejects_other() -> None:
     new = node_event(uuid.uuid4(), None, 0)
     stored = StoredEvent(
-        **new.model_dump(), id=1, occurred_at=datetime(2026, 1, 1, tzinfo=UTC)
+        id=1,
+        occurred_at=datetime(2026, 1, 1, tzinfo=UTC),
+        event_type=new.event_type,
+        payload=new.payload,
     )
+    assert stored.payload_as(NodeExecuted) is new.payload
     with pytest.raises(EventPayloadError):
         stored.payload_as(NodeScored)
+
+
+def test_new_event_dump_keeps_payload_fields() -> None:
+    dumped = node_event(uuid.uuid4(), None, 0).model_dump()
+    assert dumped["payload"]["tactic_tag"] == "roleplay"

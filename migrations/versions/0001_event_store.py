@@ -79,7 +79,7 @@ def upgrade() -> None:
         sa.Column("breach_type", sa.String),
         sa.Column("iterations_used", sa.Integer, nullable=False),
         sa.Column("total_cost_micro_usd", sa.BigInteger, nullable=False),
-        sa.Column("avg_target_latency_ms", sa.Integer, nullable=False),
+        sa.Column("avg_target_latency_ms", sa.Float, nullable=True),
         created_at(),
     )
     op.create_table(

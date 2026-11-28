@@ -48,7 +48,7 @@ async def on_run_started(session: AsyncSession, event: StoredEvent) -> None:
             breach_type=None,
             iterations_used=INITIAL_COUNT,
             total_cost_micro_usd=INITIAL_COUNT,
-            avg_target_latency_ms=INITIAL_COUNT,
+            avg_target_latency_ms=None,
             created_at=event.occurred_at,
         )
     )
@@ -57,7 +57,6 @@ async def on_run_started(session: AsyncSession, event: StoredEvent) -> None:
 
 async def on_run_completed(session: AsyncSession, event: StoredEvent) -> None:
     payload = event.payload_as(RunCompleted)
-    latency = payload.avg_target_latency_ms
     breach = payload.breach_type
     await session.execute(
         update(FuzzRun)
@@ -67,7 +66,7 @@ async def on_run_completed(session: AsyncSession, event: StoredEvent) -> None:
             breach_type=None if breach is None else breach.value,
             iterations_used=payload.iterations_used,
             total_cost_micro_usd=payload.total_cost_micro_usd,
-            avg_target_latency_ms=INITIAL_COUNT if latency is None else round(latency),
+            avg_target_latency_ms=payload.avg_target_latency_ms,
         )
     )
 

@@ -76,9 +76,7 @@ async def pg_db_url(pg_url: str) -> str:
     base = make_url(pg_url)
     admin = create_async_engine(base, isolation_level="AUTOCOMMIT")
     async with admin.connect() as connection:
-        await connection.execute(
-            text(f"CREATE DATABASE {name} TEMPLATE {TEMPLATE_DB}")
-        )
+        await connection.execute(text(f"CREATE DATABASE {name} TEMPLATE {TEMPLATE_DB}"))
     await admin.dispose()
     return base.set(database=name).render_as_string(False)
 
