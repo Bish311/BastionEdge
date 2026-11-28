@@ -28,4 +28,6 @@ class HandleVault:
         value = await self.redis.get(f"handle:{run_id}:{handle}")
         if value is None:
             return None
+        if isinstance(value, bytes):
+            return value.decode()
         return str(value)

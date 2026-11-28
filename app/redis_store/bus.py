@@ -15,6 +15,7 @@ class EventSubscription:
     def __init__(self, pubsub: PubSub, channel: str) -> None:
         self.pubsub = pubsub
         self.channel = channel
+        self.closed = False
 
     def __aiter__(self) -> "EventSubscription":
         return self
@@ -27,6 +28,9 @@ class EventSubscription:
         raise StopAsyncIteration
 
     async def aclose(self) -> None:
+        if self.closed:
+            return
+        self.closed = True
         await self.pubsub.unsubscribe(self.channel)
         await self.pubsub.aclose()
 

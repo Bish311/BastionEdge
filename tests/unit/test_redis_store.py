@@ -1,6 +1,8 @@
+import asyncio
 import random
 import re
 
+import fakeredis.aioredis
 import pytest
 from redis.asyncio import Redis
 
@@ -91,7 +93,8 @@ async def test_bus_round_trip(fake_redis: Redis) -> None:
     event: dict[str, object] = {"type": "node", "depth": 2, "tags": ["a", "b"]}
     stream = await bus.subscribe(RUN_ID)
     await bus.publish(RUN_ID, event)
-    received = await stream.__anext__()
+    async with asyncio.timeout(RECEIVE_TIMEOUT):
+        received = await stream.__anext__()
     await stream.aclose()
     assert received == event
 
@@ -102,7 +105,8 @@ async def test_bus_subscribe_completes_before_first_anext(fake_redis: Redis) -> 
     subscribers = await fake_redis.pubsub_numsub(f"stream:run:{RUN_ID}")
     assert subscribers[0][1] == 1
     await bus.publish(RUN_ID, {"n": 1})
-    assert await stream.__anext__() == {"n": 1}
+    async with asyncio.timeout(RECEIVE_TIMEOUT):
+        assert await stream.__anext__() == {"n": 1}
     await stream.aclose()
 
 
@@ -110,7 +114,25 @@ async def test_bus_aclose_unsubscribes(fake_redis: Redis) -> None:
     bus = RunEventBus(fake_redis)
     stream = await bus.subscribe(RUN_ID)
     await bus.publish(RUN_ID, {"n": 1})
-    await stream.__anext__()
+    async with asyncio.timeout(RECEIVE_TIMEOUT):
+        await stream.__anext__()
     await stream.aclose()
     subscribers = await fake_redis.pubsub_numsub(f"stream:run:{RUN_ID}")
     assert subscribers[0][1] == 0
+
+
+async def test_bus_aclose_is_idempotent(fake_redis: Redis) -> None:
+    bus = RunEventBus(fake_redis)
+    stream = await bus.subscribe(RUN_ID)
+    await stream.aclose()
+    await stream.aclose()
+    subscribers = await fake_redis.pubsub_numsub(f"stream:run:{RUN_ID}")
+    assert subscribers[0][1] == 0
+
+
+async def test_vault_fetch_decodes_bytes_client() -> None:
+    client = fakeredis.aioredis.FakeRedis()
+    vault = HandleVault(client, random.Random(SEED))
+    handle = await vault.store(RUN_ID, "raw ticket")
+    assert await vault.fetch(RUN_ID, handle) == "raw ticket"
+    await client.aclose()
