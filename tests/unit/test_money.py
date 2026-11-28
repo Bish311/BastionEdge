@@ -19,7 +19,8 @@ def test_dollars_to_cents_zero() -> None:
 
 
 @pytest.mark.parametrize(
-    "bad", ["abc", -5, float("nan"), float("inf"), None, True, False]
+    "bad",
+    ["abc", -5, float("nan"), float("inf"), None, True, False, "1e999999999"],
 )
 def test_dollars_to_cents_rejects_invalid(bad: object) -> None:
     with pytest.raises(InvalidAmountError):
@@ -34,3 +35,8 @@ def test_usd_to_micro() -> None:
 def test_format_cents() -> None:
     assert format_cents(12000) == "120.00"
     assert format_cents(5) == "0.05"
+
+
+def test_dollars_to_cents_rejects_oversized_int() -> None:
+    with pytest.raises(InvalidAmountError):
+        dollars_to_cents(10**30000)

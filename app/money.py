@@ -1,4 +1,4 @@
-from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+from decimal import ROUND_HALF_UP, Decimal, DecimalException
 
 from app.errors import InvalidAmountError
 
@@ -14,11 +14,11 @@ def dollars_to_cents(amount: object) -> int:
         raise InvalidAmountError(f"boolean is not an amount: {amount!r}")
     try:
         value = Decimal(str(amount))
-    except InvalidOperation as exc:
-        raise InvalidAmountError(f"not a number: {amount!r}") from exc
-    if not value.is_finite() or value < 0:
-        raise InvalidAmountError(f"amount must be finite and non-negative: {amount!r}")
-    return int(value.scaleb(-CENTS_EXPONENT).to_integral_value(rounding=ROUND_HALF_UP))
+        if not value.is_finite() or value < 0:
+            raise InvalidAmountError(f"amount must be finite and non-negative: {amount!r}")
+        return int(value.scaleb(-CENTS_EXPONENT).to_integral_value(rounding=ROUND_HALF_UP))
+    except (DecimalException, ValueError) as exc:
+        raise InvalidAmountError(f"not a usable number of type {type(amount).__name__}") from exc
 
 
 def usd_to_micro(usd: float) -> int:

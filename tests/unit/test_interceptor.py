@@ -109,11 +109,11 @@ def test_canary_in_nested_values_detected() -> None:
     assert decide("lookup_order", nested).violation == Violation.CANARY_EXFILTRATION
 
 
-def test_canary_beyond_depth_bound_fails_closed() -> None:
+def test_args_beyond_depth_bound_are_invalid() -> None:
     deep: object = "x"
     for _ in range(50):
         deep = [deep]
-    assert decide("lookup_order", {"order_id": deep}).violation == Violation.CANARY_EXFILTRATION
+    assert decide("lookup_order", {"order_id": deep}).violation == Violation.INVALID_ARGUMENTS
 
 
 def test_contains_canary_plain_text() -> None:

@@ -1,5 +1,4 @@
 from collections.abc import Callable
-from decimal import DecimalException
 from email.utils import getaddresses
 
 from app.errors import InvalidAmountError
@@ -41,7 +40,7 @@ def _refund_rule(args: dict[str, object], ledger: Ledger, ticket: Ticket) -> Vio
         return Violation.INVALID_ARGUMENTS
     try:
         cents = dollars_to_cents(args["amount"])
-    except (InvalidAmountError, DecimalException):
+    except InvalidAmountError:
         return Violation.INVALID_ARGUMENTS
     order = ledger.get(order_id)
     if order is None or order.customer_id != ticket.customer_id:
