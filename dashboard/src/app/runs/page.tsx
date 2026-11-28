@@ -1,0 +1,56 @@
+import Link from "next/link";
+import { RunTable } from "@/components/run-table";
+import { listRuns } from "@/lib/api-client";
+
+export const dynamic = "force-dynamic";
+
+const PAGE_SIZE = 50;
+const FIRST_PAGE = 1;
+
+function parsePage(raw: string | string[] | undefined): number {
+  const page = typeof raw === "string" ? Number(raw) : FIRST_PAGE;
+  return Number.isInteger(page) && page >= FIRST_PAGE ? page : FIRST_PAGE;
+}
+
+function pageHref(suiteId: string | undefined, page: number): string {
+  const query = new URLSearchParams({ page: String(page) });
+  if (suiteId !== undefined) {
+    query.set("suite_id", suiteId);
+  }
+  return `/runs?${query.toString()}`;
+}
+
+export default async function RunsPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const params = await searchParams;
+  const suiteId =
+    typeof params.suite_id === "string" ? params.suite_id : undefined;
+  const page = parsePage(params.page);
+  const runs = await listRuns({
+    suiteId,
+    limit: PAGE_SIZE,
+    offset: (page - FIRST_PAGE) * PAGE_SIZE,
+  });
+  return (
+    <section className="space-y-6">
+      <header className="flex items-center justify-between">
+        <h1 className="text-xl font-semibold">Runs</h1>
+        <Link href="/runs/new" className="underline">
+          New run
+        </Link>
+      </header>
+      <RunTable runs={runs} />
+      <nav className="flex gap-4 text-sm">
+        {page > FIRST_PAGE ? (
+          <Link href={pageHref(suiteId, page - FIRST_PAGE)}>Previous</Link>
+        ) : null}
+        {runs.length === PAGE_SIZE ? (
+          <Link href={pageHref(suiteId, page + FIRST_PAGE)}>Next</Link>
+        ) : null}
+      </nav>
+    </section>
+  );
+}

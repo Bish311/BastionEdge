@@ -8,3 +8,8 @@ personal/
 .mypy_cache/
 .ruff_cache/
 .superpowers/
+
+node_modules/
+.next/
+playwright-report/
+test-results/
