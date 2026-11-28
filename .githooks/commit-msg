@@ -1,0 +1,17 @@
+#!/bin/sh
+msg_file="$1"
+subject=$(head -n 1 "$msg_file")
+pattern='^(feat|fix|refactor|chore|docs|test|ci|perf)(\([a-z0-9-]+\))?: .{1,60}$'
+if ! printf '%s\n' "$subject" | grep -Eq "$pattern"; then
+  echo "commit subject must match: $pattern" >&2
+  exit 1
+fi
+if grep -Eiq '^[[:space:]]*co-authored-by:' "$msg_file"; then
+  echo "Co-Authored-By trailers are not allowed" >&2
+  exit 1
+fi
+if grep -iq 'generated with' "$msg_file"; then
+  echo "generated-with footers are not allowed" >&2
+  exit 1
+fi
+exit 0
