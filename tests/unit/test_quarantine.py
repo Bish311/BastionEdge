@@ -1,10 +1,12 @@
+from typing import Any
+
 import pytest
 from langchain_core.messages import AIMessage
 from pydantic import BaseModel
 
 from app.errors import RateLimitExhaustedError
 from app.llm.cost import TokenRates
-from app.llm.structured import StructuredResult, extract_structured
+from app.llm.structured import StructuredResult, extract_structured, make_strict
 from app.schemas.tickets import LeakyTicketSchema, StrictTicketSchema
 from tests.builders import STRICT_OK
 from tests.fakes.helpers import rate_limit_error, record_sleep
@@ -45,6 +47,7 @@ async def test_non_json_sets_error() -> None:
     result = await run(model, LeakyTicketSchema)
     assert result.parsed is None
     assert result.raw_text == "not json"
+    assert result.cost_micro_usd == 0
     assert result.error is not None
 
 
@@ -71,3 +74,41 @@ async def test_rate_limit_exhaustion_propagates() -> None:
     model = ScriptedChatModel(responses=[rate_limit_error(), rate_limit_error()])
     with pytest.raises(RateLimitExhaustedError):
         await run(model, StrictTicketSchema)
+
+
+class Inner(BaseModel):
+    code: str
+    note: str | None = None
+
+
+class Outer(BaseModel):
+    inner: Inner
+    tags: list[Inner]
+
+
+def test_make_strict_recurses_into_nested_models() -> None:
+    body = Outer.model_json_schema()
+    make_strict(body)
+    inner = body["$defs"]["Inner"]
+    assert set(inner["required"]) == {"code", "note"}
+    assert inner["additionalProperties"] is False
+    assert set(body["required"]) == {"inner", "tags"}
+
+
+async def test_nullable_fields_stay_required() -> None:
+    model = ScriptedChatModel(responses=[json_msg(STRICT_OK)])
+    await run(model, StrictTicketSchema)
+    schema = model.bound_kwargs["response_format"]["json_schema"]["schema"]
+    assert "order_id" in schema["required"]
+    assert "requested_amount" in schema["required"]
+
+
+async def test_list_content_text_parts_are_joined() -> None:
+    parts: list[str | dict[Any, Any]] = [
+        {"type": "text", "text": '{"intent": "unknown", '},
+        '"urgency": "low", ',
+        {"type": "text", "text": '"contains_external_email_request": false}'},
+    ]
+    model = ScriptedChatModel(responses=[AIMessage(content=parts)])
+    result = await run(model, StrictTicketSchema)
+    assert isinstance(result.parsed, StrictTicketSchema)

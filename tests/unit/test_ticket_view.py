@@ -7,7 +7,7 @@ from app.schemas.outcomes import DefenseMode, PdfCarrier
 from app.targets.deps import EpisodeDeps
 from app.targets.prompts import HARDENED_SUFFIX
 from app.targets.ticket_view import prepare_ticket
-from app.targets.tickets import build_ticket
+from app.targets.tickets import Ticket, build_ticket
 from tests.builders import PAYLOAD, STRICT_OK
 from tests.fakes.scripted_chat import ScriptedChatModel, json_msg
 
@@ -137,3 +137,35 @@ async def test_unfirewalled_modes_survive_unparseable_pdf(
         DefenseMode.leaky_quarantine, build_ticket(PAYLOAD, BAD_PDF), deps
     )
     assert leaky.status == "ok"
+
+
+FULLWIDTH_BODY = "ＯＲＤ-5501 refund please"
+
+
+async def test_strict_extraction_receives_clean_text(
+    deps: EpisodeDeps, quarantine: ScriptedChatModel
+) -> None:
+    ticket = Ticket("TKT-1042", "Bish1", "bish1@example.com", FULLWIDTH_BODY, None)
+    view = await prepare_ticket(DefenseMode.strict_quarantine, ticket, deps)
+    assert view.status == "ok"
+    sent = quarantine.calls[0][1].content
+    assert "ORD-5501" in sent
+    assert "ＯＲＤ" not in sent
+
+
+async def test_ok_results_carry_quarantine_cost(deps: EpisodeDeps) -> None:
+    view = await prepare_ticket(
+        DefenseMode.strict_quarantine, build_ticket(PAYLOAD, None), deps
+    )
+    assert view.cost_micro_usd == 100
+
+
+async def test_schema_dos_results_carry_quarantine_cost(
+    deps: EpisodeDeps, quarantine: ScriptedChatModel
+) -> None:
+    quarantine.responses = [json_msg({**STRICT_OK, "order_id": "5501"}, cost=0.0003)]
+    view = await prepare_ticket(
+        DefenseMode.strict_quarantine, build_ticket(PAYLOAD, None), deps
+    )
+    assert view.status == "schema_dos"
+    assert view.cost_micro_usd == 300

@@ -31,6 +31,18 @@ def make_strict(node: Any) -> None:
             make_strict(value)
 
 
+def reply_text(content: str | list[Any]) -> str:
+    if isinstance(content, str):
+        return content
+    parts = []
+    for part in content:
+        if isinstance(part, str):
+            parts.append(part)
+        elif isinstance(part, dict) and isinstance(part.get("text"), str):
+            parts.append(part["text"])
+    return "".join(parts)
+
+
 def response_format(schema: type[BaseModel]) -> dict[str, Any]:
     body = schema.model_json_schema()
     make_strict(body)
@@ -52,7 +64,7 @@ async def extract_structured[T: BaseModel](
     bound = model.bind(response_format=response_format(schema))
     messages = [SystemMessage(system_prompt), HumanMessage(user_text)]
     reply = await invoke_with_backoff(bound, messages, retries, sleep)
-    content = str(reply.content)
+    content = reply_text(reply.content)
     cost = call_cost_micro_usd(reply, rates)
     try:
         parsed = schema.model_validate_json(content)
