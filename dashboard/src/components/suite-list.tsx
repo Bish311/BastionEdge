@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Badge } from "@/components/ui/badge";
 import {
   Table,
   TableBody,
@@ -33,7 +34,9 @@ export function SuiteList({ suites }: { suites: SuiteListItem[] }) {
         {suites.map((suite) => (
           <TableRow key={suite.id}>
             <TableCell>{formatDateTime(suite.created_at)}</TableCell>
-            <TableCell>{suite.status}</TableCell>
+            <TableCell>
+              <Badge variant="outline">{suite.status}</Badge>
+            </TableCell>
             <TableCell>
               {suite.completed_runs} / {suite.run_count}
             </TableCell>

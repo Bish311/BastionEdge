@@ -21,3 +21,11 @@ test("mode charts render with no data", () => {
   render(<ModeCharts metrics={EMPTY_METRICS} />);
   expect(screen.getAllByRole("img")).toHaveLength(LABELS.length);
 });
+
+test("null values label the tick no data and draw no bar", () => {
+  const { container } = render(
+    <ModeCharts metrics={EMPTY_METRICS} size={{ width: 400, height: 240 }} />,
+  );
+  expect(screen.getAllByText("no data")).toHaveLength(12);
+  expect(container.querySelectorAll(".recharts-bar-rectangle")).toHaveLength(0);
+});

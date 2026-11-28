@@ -1,14 +1,20 @@
-import { mockRouter } from "@/test/mock-router";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { beforeEach, describe, expect, test } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
+import { apiBaseUrl } from "@/lib/api-client";
 import { StartSuiteButton } from "@/components/start-suite-button";
+import { mockRouter } from "@/test/mock-router";
 import { server } from "@/test/msw-server";
 import { recordPosts } from "@/test/record-posts";
 
+vi.mock("next/navigation", async () => {
+  const mocks = await import("@/test/mock-router");
+  return mocks.navigationMock;
+});
+
 const PATH = "/api/v1/benchmarks/compare";
-const URL = `http://localhost:8000${PATH}`;
+const URL = `${apiBaseUrl()}${PATH}`;
 const HTTP_CONFLICT = 409;
 const HTTP_SERVER_ERROR = 500;
 const REPLY = { suite_id: "s1", report_url: "/r" };
@@ -64,6 +70,24 @@ describe("failures", () => {
       "A benchmark suite is already running.",
     );
     expect(mockRouter.push).not.toHaveBeenCalled();
+  });
+
+  test("retry after a 409 posts again and succeeds", async () => {
+    const user = userEvent.setup();
+    const posts = recordPosts(PATH, REPLY);
+    server.use(
+      http.post(
+        URL,
+        () => HttpResponse.json({ detail: "busy" }, { status: HTTP_CONFLICT }),
+        { once: true },
+      ),
+    );
+    render(<StartSuiteButton />);
+    await confirmStart(user);
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    await confirmStart(user);
+    expect(posts).toHaveLength(1);
+    expect(mockRouter.push).toHaveBeenCalledWith("/suites/s1");
   });
 
   test("network failure shows the unreachable message", async () => {

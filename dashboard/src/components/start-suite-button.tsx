@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   AlertDialog,
@@ -38,23 +38,38 @@ export function StartSuiteButton() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const inFlight = useRef(false);
+
   async function confirm() {
+    if (inFlight.current) {
+      return;
+    }
+    inFlight.current = true;
     setPending(true);
     setError(null);
     try {
       const accepted = await startSuite();
+      setOpen(false);
       router.push(`/suites/${accepted.suite_id}`);
     } catch (caught) {
       setError(errorMessage(caught));
       setOpen(false);
+    } finally {
+      inFlight.current = false;
       setPending(false);
+    }
+  }
+
+  function changeOpen(next: boolean) {
+    if (!pending) {
+      setOpen(next);
     }
   }
 
   return (
     <div className="space-y-3">
-      <AlertDialog open={open} onOpenChange={setOpen}>
-        <AlertDialogTrigger render={<Button />}>
+      <AlertDialog open={open} onOpenChange={changeOpen}>
+        <AlertDialogTrigger render={<Button />} disabled={pending}>
           Start benchmark suite
         </AlertDialogTrigger>
         <AlertDialogContent>
@@ -66,7 +81,7 @@ export function StartSuiteButton() {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
             <AlertDialogAction disabled={pending} onClick={confirm}>
               Start
             </AlertDialogAction>

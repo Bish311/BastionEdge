@@ -17,6 +17,7 @@ test("suite list row shows progress, spend and links to the suite", () => {
   const row = screen.getByRole("row", { name: /completed/ });
   expect(row).toHaveTextContent("2 / 2");
   expect(row).toHaveTextContent("$0.4120 of $1.0000");
+  expect(screen.getByText("completed")).toHaveAttribute("data-slot", "badge");
   expect(screen.getByRole("link")).toHaveAttribute(
     "href",
     `/suites/${SUITE_ID}`,

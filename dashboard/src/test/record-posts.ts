@@ -4,12 +4,12 @@ import { server } from "@/test/msw-server";
 
 const HTTP_ACCEPTED = 202;
 
-export function recordPosts(path: string, reply: unknown): unknown[] {
+export function recordPosts(path: string, reply: Record<string, unknown>): unknown[] {
   const bodies: unknown[] = [];
   server.use(
     http.post(`${apiBaseUrl()}${path}`, async ({ request }) => {
       bodies.push(await request.json());
-      return HttpResponse.json(reply as Record<string, unknown>, {
+      return HttpResponse.json(reply, {
         status: HTTP_ACCEPTED,
       });
     }),

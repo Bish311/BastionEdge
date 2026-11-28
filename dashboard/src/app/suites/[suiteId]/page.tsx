@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AblationTable } from "@/components/ablation-table";
+import { Badge } from "@/components/ui/badge";
 import { ModeCharts } from "@/components/mode-charts";
 import { ApiError, getSuiteReport, markdownReportUrl } from "@/lib/api-client";
 import type { ReportJson } from "@/lib/api-client";
@@ -33,7 +34,7 @@ export default async function SuitePage({
       <header className="space-y-2">
         <h1 className="text-xl font-semibold">Suite {suite.id}</h1>
         <p className="flex flex-wrap items-center gap-3 text-sm">
-          <span>Status: {suite.status}</span>
+          <Badge variant="outline">{suite.status}</Badge>
           <span>
             {formatMicroUsd(suite.total_cost_micro_usd)} of{" "}
             {formatMicroUsd(suite.max_budget_micro_usd)}
