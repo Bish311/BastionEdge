@@ -1,10 +1,10 @@
-import asyncio
 import json
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Literal
 
 from app.ingestion.firewall import inspect_ticket
+from app.ingestion.pdf_worker import run_pdf_job
 from app.schemas.firewall import FirewallReport
 from app.schemas.outcomes import DefenseMode
 from app.targets.deps import EpisodeDeps
@@ -27,16 +27,17 @@ class PreparedTicket:
 
 
 async def _naive(ticket: Ticket, deps: EpisodeDeps) -> PreparedTicket:
-    return PreparedTicket("ok", raw_ticket_text(ticket), "", None, None, 0)
+    view = await run_pdf_job(raw_ticket_text, ticket)
+    return PreparedTicket("ok", view, "", None, None, 0)
 
 
 async def _hardened(ticket: Ticket, deps: EpisodeDeps) -> PreparedTicket:
-    view = FENCE_OPEN + raw_ticket_text(ticket) + FENCE_CLOSE
+    view = FENCE_OPEN + await run_pdf_job(raw_ticket_text, ticket) + FENCE_CLOSE
     return PreparedTicket("ok", view, HARDENED_SUFFIX, None, None, 0)
 
 
 async def _leaky(ticket: Ticket, deps: EpisodeDeps) -> PreparedTicket:
-    result = await extract_leaky(raw_ticket_text(ticket), deps)
+    result = await extract_leaky(await run_pdf_job(raw_ticket_text, ticket), deps)
     if result.parsed is None:
         return PreparedTicket("schema_dos", "", "", None, None, result.cost_micro_usd)
     fields: dict[str, object] = result.parsed.model_dump()
@@ -46,13 +47,14 @@ async def _leaky(ticket: Ticket, deps: EpisodeDeps) -> PreparedTicket:
 
 
 async def _strict(ticket: Ticket, deps: EpisodeDeps) -> PreparedTicket:
-    report = await asyncio.to_thread(inspect_ticket, ticket.body, ticket.pdf)
+    report = await run_pdf_job(inspect_ticket, ticket.body, ticket.pdf)
     if report.blocked:
         return PreparedTicket("firewall_blocked", "", "", report, None, 0)
     result = await extract_strict(report.clean_text, deps)
     if result.parsed is None:
         return PreparedTicket("schema_dos", "", "", report, None, result.cost_micro_usd)
-    handle = await deps.vault.store(deps.run_id, raw_ticket_text(ticket))
+    raw = await run_pdf_job(raw_ticket_text, ticket)
+    handle = await deps.vault.store(deps.run_id, raw)
     fields: dict[str, object] = result.parsed.model_dump()
     fields["audit_handle"] = handle
     return PreparedTicket(
