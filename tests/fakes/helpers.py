@@ -1,0 +1,20 @@
+from collections.abc import Awaitable, Callable
+
+import httpx2
+import openai
+
+RATE_LIMIT_STATUS = 429
+CHAT_URL = "https://openrouter.example.com/api/v1/chat/completions"
+
+
+def rate_limit_error() -> openai.RateLimitError:
+    request = httpx2.Request("POST", CHAT_URL)
+    response = httpx2.Response(RATE_LIMIT_STATUS, request=request)
+    return openai.RateLimitError("rate limited", response=response, body=None)
+
+
+def record_sleep(sleeps: list[float]) -> Callable[[float], Awaitable[None]]:
+    async def sleep(seconds: float) -> None:
+        sleeps.append(seconds)
+
+    return sleep

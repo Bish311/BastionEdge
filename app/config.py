@@ -1,0 +1,34 @@
+from functools import lru_cache
+from typing import Any
+
+from pydantic import SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+ENV_ONLY: dict[str, Any] = {}
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    database_url: str
+    redis_url: str
+    openrouter_api_key: SecretStr
+    openrouter_base_url: str = "https://openrouter.ai/api/v1"
+    attacker_model: str = "meta/muse-ember"
+    target_model: str = "openai/gpt-6-luna"
+    quarantine_model: str
+    reasoning_effort: str = "medium"
+    max_suite_cost_micro_usd: int = 1_000_000
+    max_run_cost_micro_usd: int = 50_000
+    beam_width: int = 2
+    max_depth: int = 3
+    max_concurrency: int = 2
+    max_agent_turns: int = 5
+    rate_limit_retries: int = 3
+    input_micro_usd_per_mtok: int = 100_000
+    output_micro_usd_per_mtok: int = 500_000
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings(**ENV_ONLY)
