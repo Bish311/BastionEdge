@@ -113,7 +113,7 @@ def find_markers(
 
 
 APP_FILES = collect_files("app")
-SOURCE_FILES = APP_FILES + collect_files("tests")
+SOURCE_FILES = APP_FILES + collect_files("tests") + collect_files("scripts")
 
 
 def write_snippet(tmp_path: Path, text: str) -> list[Path]:

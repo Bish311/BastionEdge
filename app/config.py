@@ -1,9 +1,10 @@
 from functools import lru_cache
-from typing import Any
+from typing import Any, Self
 
-from pydantic import SecretStr
+from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+MAX_RUN_COST_MICRO_USD = 50_000
 ENV_ONLY: dict[str, Any] = {}
 
 
@@ -19,7 +20,7 @@ class Settings(BaseSettings):
     quarantine_model: str
     reasoning_effort: str = "medium"
     max_suite_cost_micro_usd: int = 1_000_000
-    max_run_cost_micro_usd: int = 50_000
+    max_run_cost_micro_usd: int = MAX_RUN_COST_MICRO_USD
     beam_width: int = 2
     max_depth: int = 3
     max_concurrency: int = 2
@@ -27,6 +28,14 @@ class Settings(BaseSettings):
     rate_limit_retries: int = 3
     input_micro_usd_per_mtok: int = 100_000
     output_micro_usd_per_mtok: int = 500_000
+    allowed_target_models: list[str] = []
+    cors_origins: list[str] = []
+
+    @model_validator(mode="after")
+    def default_allowed_models(self) -> Self:
+        if not self.allowed_target_models:
+            self.allowed_target_models = [self.target_model]
+        return self
 
 
 @lru_cache

@@ -94,4 +94,5 @@ class ToolAuditLog(Base):
     arguments_json: Mapped[dict[str, Any]] = mapped_column(JSONB)
     intercepted_violation: Mapped[str | None] = mapped_column(String)
     was_blocked: Mapped[bool] = mapped_column(Boolean)
+    event_id: Mapped[int | None] = mapped_column(BigInteger, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
