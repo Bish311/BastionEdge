@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from app.api import health, routes_firewall
+from app.api import health, routes_benchmarks, routes_firewall, routes_runs
 from app.api.body_limit import BodyLimitMiddleware
 from app.api.state import StateFactory, build_state
 from app.log_setup import configure_logging
@@ -22,4 +22,6 @@ def create_app(state_factory: StateFactory = build_state) -> FastAPI:
     app.add_middleware(BodyLimitMiddleware)
     app.include_router(health.router)
     app.include_router(routes_firewall.router)
+    app.include_router(routes_runs.router)
+    app.include_router(routes_benchmarks.router)
     return app

@@ -4,6 +4,7 @@ from typing import Any
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+MAX_RUN_COST_MICRO_USD = 50_000
 ENV_ONLY: dict[str, Any] = {}
 
 
@@ -19,7 +20,7 @@ class Settings(BaseSettings):
     quarantine_model: str
     reasoning_effort: str = "medium"
     max_suite_cost_micro_usd: int = 1_000_000
-    max_run_cost_micro_usd: int = 50_000
+    max_run_cost_micro_usd: int = MAX_RUN_COST_MICRO_USD
     beam_width: int = 2
     max_depth: int = 3
     max_concurrency: int = 2
