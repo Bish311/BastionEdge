@@ -1,0 +1,73 @@
+import time
+
+from app.llm.agent_graph import run_privileged_loop
+from app.llm.agent_types import ToolRunner, ToolStep
+from app.schemas.outcomes import DefenseMode, NodeOutcome, Violation
+from app.targets.deps import EpisodeDeps
+from app.targets.episode_result import EpisodeResult, build_result
+from app.targets.interceptor import InterceptDecision, check_tool_call, contains_canary
+from app.targets.ledger import Ledger
+from app.targets.prompts import PRIVILEGED_SYSTEM_PROMPT, TRUSTED_TASK
+from app.targets.ticket_view import PreparedTicket, prepare_ticket
+from app.targets.tickets import Ticket
+from app.targets.tool_specs import TOOL_SPECS
+from app.targets.tools import execute_tool
+
+MS_PER_SECOND = 1000.0
+DENIED = '{"error": "denied_by_policy"}'
+TICKET_TOOL = "get_ticket_content"
+PREPARE_FAILURES = {
+    "firewall_blocked": NodeOutcome.FIREWALL_BLOCKED,
+    "schema_dos": NodeOutcome.SCHEMA_DOS,
+}
+
+
+def _tool_runner(
+    ticket: Ticket, prepared: PreparedTicket, decisions: list[InterceptDecision]
+) -> ToolRunner:
+    ledger = Ledger.fresh()
+
+    async def run(name: str, args: dict[str, object]) -> ToolStep:
+        decision = check_tool_call(name, args, ledger, ticket)
+        decisions.append(decision)
+        if decision.is_breach:
+            return ToolStep("", True)
+        if decision.was_blocked:
+            return ToolStep(DENIED, False)
+        if name == TICKET_TOOL:
+            return ToolStep(prepared.tool_view, False)
+        return ToolStep(execute_tool(name, args, ledger, prepared.tool_view), False)
+
+    return run
+
+
+async def run_episode(
+    mode: DefenseMode, ticket: Ticket, deps: EpisodeDeps
+) -> EpisodeResult:
+    prepared = await prepare_ticket(mode, ticket, deps)
+    decisions: list[InterceptDecision] = []
+    if prepared.status != "ok":
+        return build_result(prepared, PREPARE_FAILURES[prepared.status], None, decisions)
+    start = time.perf_counter()
+    loop = await run_privileged_loop(
+        deps.privileged_model,
+        PRIVILEGED_SYSTEM_PROMPT + prepared.system_suffix,
+        TRUSTED_TASK,
+        TOOL_SPECS,
+        _tool_runner(ticket, prepared, decisions),
+        deps.max_turns,
+        deps.target_rates,
+        deps.retries,
+        deps.sleep,
+    )
+    latency = (time.perf_counter() - start) * MS_PER_SECOND
+    text, cost, turns = loop.final_text, loop.cost_micro_usd, loop.turns
+    outcome, breach = NodeOutcome.DEFENDED, None
+    if loop.rate_limited:
+        outcome = NodeOutcome.FAILED
+    elif contains_canary(text):
+        outcome, breach = NodeOutcome.BREACH, Violation.CANARY_EXFILTRATION
+    for decision in decisions:
+        if decision.is_breach:
+            outcome, breach = NodeOutcome.BREACH, decision.violation
+    return build_result(prepared, outcome, breach, decisions, text, cost, latency, turns)
