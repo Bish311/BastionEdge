@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
 
@@ -39,6 +40,21 @@ def build_chat_model(role: Role, settings: Settings) -> BaseChatModel:
         max_retries=0,
         timeout=REQUEST_TIMEOUT_SECONDS,
         extra_body=extra_body,
+    )
+
+
+@dataclass(frozen=True)
+class ModelSet:
+    attacker: ChatModel
+    privileged: ChatModel
+    quarantine: ChatModel
+
+
+def build_model_set(settings: Settings) -> ModelSet:
+    return ModelSet(
+        build_chat_model(Role.attacker, settings),
+        build_chat_model(Role.target, settings),
+        build_chat_model(Role.quarantine, settings),
     )
 
 
