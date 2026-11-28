@@ -2,9 +2,12 @@ import json
 from collections.abc import AsyncIterator
 from uuid import UUID
 
-from app.events.store import EventStore
+import anyio
+
+from app.api.tasks import RUN_PREFIX, SUITE_PREFIX, TaskRegistry
+from app.events.store import EventStore, stored_to_event
 from app.redis_store.bus import RunEventBus
-from app.schemas.events import StoredEvent
+from app.schemas.events import EventType
 
 NODE_EXECUTED = "node_executed"
 RUN_COMPLETED = "run_completed"
@@ -25,27 +28,40 @@ def to_sse_messages(event: dict[str, object]) -> list[dict[str, str]]:
     return messages
 
 
-def stored_to_event(stored: StoredEvent) -> dict[str, object]:
-    return {
-        "id": stored.id,
-        "event_type": stored.event_type.value,
-        "node_id": None if stored.node_id is None else str(stored.node_id),
-        "payload": stored.payload.model_dump(mode="json"),
-    }
+async def _replay(
+    store: EventStore, run_id: UUID, after: int
+) -> tuple[list[dict[str, str]], int, bool]:
+    messages: list[dict[str, str]] = []
+    last_id = after
+    for stored in await store.read_run(run_id):
+        if stored.id <= after:
+            continue
+        last_id = stored.id
+        messages.extend(to_sse_messages(stored_to_event(stored)))
+        if stored.event_type == EventType.run_completed:
+            return messages, last_id, True
+    return messages, last_id, False
+
+
+def _may_still_emit(tasks: TaskRegistry, run_id: UUID) -> bool:
+    return tasks.is_running(f"{RUN_PREFIX}{run_id}") or tasks.is_running(SUITE_PREFIX)
 
 
 async def run_event_stream(
-    run_id: UUID, store: EventStore, bus: RunEventBus
+    run_id: UUID, store: EventStore, bus: RunEventBus, tasks: TaskRegistry
 ) -> AsyncIterator[dict[str, str]]:
     subscription = await bus.subscribe(run_id)
     try:
-        last_id = 0
-        for stored in await store.read_run(run_id):
-            last_id = stored.id
-            for message in to_sse_messages(stored_to_event(stored)):
+        messages, last_id, done = await _replay(store, run_id, 0)
+        for message in messages:
+            yield message
+        if done:
+            return
+        if not _may_still_emit(tasks, run_id):
+            late, last_id, _done = await _replay(store, run_id, last_id)
+            for message in late:
                 yield message
-            if stored.event_type.value == RUN_COMPLETED:
-                return
+            return
         async for event in subscription:
             event_id = event["id"]
             if isinstance(event_id, int) and event_id <= last_id:
@@ -55,4 +71,5 @@ async def run_event_stream(
             if event["event_type"] == RUN_COMPLETED:
                 return
     finally:
-        await subscription.aclose()
+        with anyio.CancelScope(shield=True):
+            await subscription.aclose()

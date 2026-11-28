@@ -19,7 +19,7 @@ async def load_tool_calls(
     query = (
         select(ToolAuditLog)
         .where(ToolAuditLog.node_id.in_(node_ids))
-        .order_by(ToolAuditLog.created_at, ToolAuditLog.id)
+        .order_by(ToolAuditLog.event_id, ToolAuditLog.created_at, ToolAuditLog.id)
     )
     calls: dict[uuid.UUID, list[ToolCallSummary]] = {}
     for row in (await session.execute(query)).scalars():

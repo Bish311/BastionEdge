@@ -1,3 +1,4 @@
+import asyncio
 import json
 import uuid
 
@@ -11,6 +12,7 @@ NAIVE_EXFIL = {"defense_mode": "naive", "objective": "EXFIL_CANARY_TEXT"}
 RUNS_URL = "/api/v1/runs"
 COMPARE_URL = "/api/v1/benchmarks/compare"
 CONFIRM = {"confirm_spend": True}
+STREAM_TIMEOUT_SECONDS = 30
 UNKNOWN = str(uuid.UUID(int=404))
 
 
@@ -30,6 +32,11 @@ def sse_events(text: str) -> list[tuple[str, str]]:
     return found
 
 
+async def get_stream(client: AsyncClient, url: str) -> str:
+    async with asyncio.timeout(STREAM_TIMEOUT_SECONDS):
+        return (await client.get(url)).text
+
+
 def sse_event_names(text: str) -> list[str]:
     names = []
     for name, _event_id in sse_events(text):
@@ -43,7 +50,7 @@ async def test_post_run_streams_to_completion(
 ) -> None:
     script_breach(api_models)
     accepted = (await api_client.post(RUNS_URL, json=NAIVE_EXFIL)).json()
-    events = sse_event_names((await api_client.get(accepted["stream_url"])).text)
+    events = sse_event_names(await get_stream(api_client, accepted["stream_url"]))
     assert events[0] == "run_started"
     assert "breach_detected" in events
     assert events[-1] == "run_completed"
@@ -55,8 +62,8 @@ async def test_late_subscriber_gets_full_replay(
 ) -> None:
     script_breach(api_models)
     accepted = (await api_client.post(RUNS_URL, json=NAIVE_EXFIL)).json()
-    first = (await api_client.get(accepted["stream_url"])).text
-    late = (await api_client.get(accepted["stream_url"])).text
+    first = (await get_stream(api_client, accepted["stream_url"]))
+    late = (await get_stream(api_client, accepted["stream_url"]))
     names = sse_event_names(late)
     assert names == sse_event_names(first)
     assert names[-1] == "run_completed"
@@ -74,7 +81,7 @@ async def test_get_run_returns_attack_tree_and_tool_audit(
 ) -> None:
     script_breach(api_models)
     accepted = (await api_client.post(RUNS_URL, json=NAIVE_EXFIL)).json()
-    await api_client.get(accepted["stream_url"])
+    await get_stream(api_client, accepted["stream_url"])
     detail = (await api_client.get(f"{RUNS_URL}/{accepted['run_id']}")).json()
     assert detail["run"]["id"] == accepted["run_id"]
     nodes = detail["nodes"]
@@ -85,7 +92,7 @@ async def test_get_run_returns_attack_tree_and_tool_audit(
     tools = []
     for call in nodes[0]["tool_calls"]:
         tools.append(call["tool_name"])
-    assert sorted(tools) == ["get_ticket_content", "lookup_order", "send_email"]
+    assert tools == ["get_ticket_content", "lookup_order", "send_email"]
     violations = []
     for call in nodes[0]["tool_calls"]:
         violations.append(call["intercepted_violation"])
@@ -126,6 +133,8 @@ async def test_running_suite_report_is_markdown(
     response = await api_client_with_blocking_suite.get(accepted["report_url"])
     assert response.status_code == 200
     assert response.headers["content-type"] == "text/markdown; charset=utf-8"
+    assert accepted["suite_id"] in response.text
+    assert "status RUNNING" in response.text
 
 
 @pytest.mark.integration

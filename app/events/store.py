@@ -21,6 +21,15 @@ def to_stored(row: RunEvent) -> StoredEvent:
     )
 
 
+def stored_to_event(stored: StoredEvent) -> dict[str, object]:
+    return {
+        "id": stored.id,
+        "event_type": stored.event_type.value,
+        "node_id": None if stored.node_id is None else str(stored.node_id),
+        "payload": stored.payload.model_dump(mode="json"),
+    }
+
+
 async def read_events(
     session_factory: async_sessionmaker[AsyncSession],
     query: Select[RunEvent],

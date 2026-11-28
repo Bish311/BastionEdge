@@ -60,7 +60,8 @@ def make_run_context(
         settings.rate_limit_retries,
         services.sleep,
     )
-    limit = spec.max_run_cost_micro_usd or settings.max_run_cost_micro_usd
+    cap = settings.max_run_cost_micro_usd
+    limit = min(spec.max_run_cost_micro_usd or cap, cap)
     budgets = [BudgetGuard(services.redis, run_budget_key(run_id), limit)]
     if suite_budget is not None:
         budgets.append(suite_budget)

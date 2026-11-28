@@ -5,7 +5,7 @@ from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.events.handlers import apply_event
-from app.events.store import EventStore
+from app.events.store import EventStore, stored_to_event
 from app.redis_store.bus import RunEventBus
 from app.schemas.events import EventType, NewEvent
 
@@ -46,12 +46,4 @@ class StoreEmitter:
             await apply_event(session, stored)
             await session.commit()
         if self._run_id is not None:
-            await self._bus.publish(
-                self._run_id,
-                {
-                    "id": stored.id,
-                    "event_type": event_type.value,
-                    "node_id": None if node_id is None else str(node_id),
-                    "payload": payload.model_dump(mode="json"),
-                },
-            )
+            await self._bus.publish(self._run_id, stored_to_event(stored))

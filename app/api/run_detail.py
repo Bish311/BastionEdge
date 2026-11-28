@@ -58,7 +58,7 @@ async def _calls_by_node(
     query = (
         select(ToolAuditLog)
         .where(ToolAuditLog.node_id.in_(node_ids))
-        .order_by(ToolAuditLog.created_at, ToolAuditLog.id)
+        .order_by(ToolAuditLog.event_id, ToolAuditLog.created_at, ToolAuditLog.id)
     )
     grouped: dict[UUID, list[ToolCallView]] = {}
     for row in (await session.execute(query)).scalars():

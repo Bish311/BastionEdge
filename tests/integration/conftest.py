@@ -6,6 +6,7 @@ from functools import partial
 import pytest
 import pytest_asyncio
 from asgi_lifespan import LifespanManager
+from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -55,12 +56,20 @@ def scripted_chat(model: object) -> ScriptedChatModel:
 
 
 @asynccontextmanager
-async def open_client(
+async def open_app(
     settings: Settings, models: ModelSet | None = None
-) -> AsyncIterator[AsyncClient]:
+) -> AsyncIterator[FastAPI]:
     chosen = models if models is not None else empty_models()
     app = create_app(partial(build_state, partial(inject_models, chosen), settings))
     async with LifespanManager(app):
+        yield app
+
+
+@asynccontextmanager
+async def open_client(
+    settings: Settings, models: ModelSet | None = None
+) -> AsyncIterator[AsyncClient]:
+    async with open_app(settings, models) as app:
         transport = ASGITransport(app=app)
         async with AsyncClient(transport=transport, base_url=BASE_URL) as client:
             yield client
@@ -88,13 +97,21 @@ def blocking_models() -> ModelSet:
 
 
 @pytest_asyncio.fixture
-async def api_client(
+async def api_app(
     settings: Settings, pg_db_url: str, redis_url: str, api_models: ModelSet
-) -> AsyncIterator[AsyncClient]:
+) -> AsyncIterator[FastAPI]:
     live = settings.model_copy(
         update={"database_url": pg_db_url, "redis_url": redis_url}
     )
-    async with open_client(live, api_models) as client:
+    async with open_app(live, api_models) as app:
+        yield app
+
+
+@pytest_asyncio.fixture
+async def api_client(api_app: FastAPI) -> AsyncIterator[AsyncClient]:
+    async with AsyncClient(
+        transport=ASGITransport(app=api_app), base_url=BASE_URL
+    ) as client:
         yield client
 
 

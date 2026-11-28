@@ -4,11 +4,18 @@ from collections.abc import Coroutine
 from app.errors import RegistryClosedError
 from app.log_setup import get_logger
 
+RUN_PREFIX = "run:"
+SUITE_PREFIX = "suite:"
+
 
 class TaskRegistry:
     def __init__(self) -> None:
         self._tasks: dict[asyncio.Task[object], str] = {}
         self._closed = False
+
+    @property
+    def closed(self) -> bool:
+        return self._closed
 
     def tracked(self) -> list[str]:
         return list(self._tasks.values())
