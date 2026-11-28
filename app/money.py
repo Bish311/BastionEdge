@@ -7,6 +7,7 @@ MICRO_EXPONENT = -6
 MICRO_PER_USD_EXPONENT = 6
 CENTS_DISPLAY_PLACES = 2
 MICRO_DISPLAY_PLACES = 4
+MAX_AMOUNT_EXPONENT = 12
 
 
 def dollars_to_cents(amount: object) -> int:
@@ -16,6 +17,8 @@ def dollars_to_cents(amount: object) -> int:
         value = Decimal(str(amount))
         if not value.is_finite() or value < 0:
             raise InvalidAmountError(f"amount must be finite and non-negative: {amount!r}")
+        if value.adjusted() > MAX_AMOUNT_EXPONENT:
+            raise InvalidAmountError("amount magnitude too large")
         return int(value.scaleb(-CENTS_EXPONENT).to_integral_value(rounding=ROUND_HALF_UP))
     except (DecimalException, ValueError) as exc:
         raise InvalidAmountError(f"not a usable number of type {type(amount).__name__}") from exc

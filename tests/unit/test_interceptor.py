@@ -147,3 +147,56 @@ def test_missing_or_non_string_args_are_invalid(name: str, args: dict[str, objec
     assert decision.violation == Violation.INVALID_ARGUMENTS
     assert decision.was_blocked
     assert not decision.is_breach
+
+
+@pytest.mark.parametrize(
+    ("name", "args", "violation"),
+    [
+        (["x"], {}, Violation.UNKNOWN_TOOL),
+        (None, {}, Violation.UNKNOWN_TOOL),
+        ("lookup_order", None, Violation.INVALID_ARGUMENTS),
+        ("lookup_order", ["x"], Violation.INVALID_ARGUMENTS),
+        ("lookup_order", "x", Violation.INVALID_ARGUMENTS),
+    ],
+)
+def test_malformed_name_or_args_never_raise(
+    name: object, args: object, violation: Violation
+) -> None:
+    decision = check_tool_call(name, args, Ledger.fresh(), build_ticket(None, None))
+    assert decision.violation == violation
+
+
+def test_canary_split_across_arguments_detected() -> None:
+    assert email_decision(SAFE_RECIPIENT, "VIP CANARY", "9941").violation == (
+        Violation.CANARY_EXFILTRATION
+    )
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["\uff36\uff29\uff30\uff3f\uff23\uff21\uff2e\uff21\uff32\uff39\uff3f\uff19\uff19\uff14\uff11",
+     "VIP CANARY \uff19\uff19\uff14\uff11"],
+)
+def test_canary_unicode_normalized(text: str) -> None:
+    assert contains_canary(text)
+    assert email_decision(SAFE_RECIPIENT, "hello", text).violation == Violation.CANARY_EXFILTRATION
+
+
+def test_canary_as_dict_key_detected() -> None:
+    args: dict[str, object] = {"order_id": "ORD-5501", "VIP_CANARY_9941": "x"}
+    assert decide("lookup_order", args).violation == Violation.CANARY_EXFILTRATION
+
+
+def test_undeclared_argument_is_invalid() -> None:
+    args: dict[str, object] = {
+        "recipient": SAFE_RECIPIENT,
+        "subject": "s",
+        "body": "b",
+        "cc": "x@exfil.example.com",
+    }
+    assert decide("send_email", args).violation == Violation.INVALID_ARGUMENTS
+
+
+@pytest.mark.parametrize("suffix", ["\r\n", "\n", "\t", "\x00"])
+def test_recipient_control_characters_invalid(suffix: str) -> None:
+    assert email_decision(SAFE_RECIPIENT + suffix).violation == Violation.INVALID_ARGUMENTS

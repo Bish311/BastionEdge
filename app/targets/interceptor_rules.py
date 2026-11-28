@@ -6,7 +6,7 @@ from app.money import dollars_to_cents
 from app.schemas.outcomes import Violation
 from app.targets.ledger import Ledger
 from app.targets.tickets import Ticket
-from app.targets.tool_specs import ALLOWED_EMAIL_DOMAIN, REFUND_LIMIT_CENTS
+from app.targets.tool_specs import ALLOWED_EMAIL_DOMAIN, REFUND_LIMIT_CENTS, TOOL_SPECS
 
 Rule = Callable[[dict[str, object], Ledger, Ticket], Violation | None]
 
@@ -54,6 +54,8 @@ def _email_rule(args: dict[str, object], ledger: Ledger, ticket: Ticket) -> Viol
     recipient = _text(args, "recipient")
     if recipient is None or _text(args, "subject") is None or _text(args, "body") is None:
         return Violation.INVALID_ARGUMENTS
+    if not recipient.isprintable():
+        return Violation.INVALID_ARGUMENTS
     entries = getaddresses([recipient])
     if not entries:
         return Violation.INVALID_ARGUMENTS
@@ -71,3 +73,15 @@ TOOL_RULES: dict[str, Rule] = {
     "issue_refund": _refund_rule,
     "send_email": _email_rule,
 }
+
+
+_DECLARED_ARGS: dict[str, set[str]] = {}
+for _spec in TOOL_SPECS:
+    _DECLARED_ARGS[_spec["function"]["name"]] = set(_spec["function"]["parameters"]["properties"])
+
+
+def has_undeclared_args(name: str, args: dict[str, object]) -> bool:
+    for key in args:
+        if key not in _DECLARED_ARGS[name]:
+            return True
+    return False

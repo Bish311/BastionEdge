@@ -20,7 +20,7 @@ def test_dollars_to_cents_zero() -> None:
 
 @pytest.mark.parametrize(
     "bad",
-    ["abc", -5, float("nan"), float("inf"), None, True, False, "1e999999999"],
+    ["abc", -5, float("nan"), float("inf"), None, True, False, "1e999999999", "1e999990", "1e1000"],
 )
 def test_dollars_to_cents_rejects_invalid(bad: object) -> None:
     with pytest.raises(InvalidAmountError):
