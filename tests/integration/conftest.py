@@ -18,6 +18,7 @@ from app.llm.gateway import ModelSet
 from app.main import create_app
 from tests.fakes.agent_script import call, say
 from tests.fakes.blocking_chat import BlockingChatModel
+from tests.fakes.routed_chat import routed_models
 from tests.fakes.run_ctx import EXFIL, ORDER_CALL, TICKET_CALL
 from tests.fakes.scripted_chat import ScriptedChatModel, json_msg
 
@@ -117,6 +118,21 @@ async def api_client(api_app: FastAPI) -> AsyncIterator[AsyncClient]:
         transport=ASGITransport(app=api_app), base_url=BASE_URL
     ) as client:
         yield client
+
+
+@pytest_asyncio.fixture
+async def routed_api_client(
+    settings: Settings, pg_db_url: str, redis_url: str
+) -> AsyncIterator[AsyncClient]:
+    live = settings.model_copy(
+        update={"database_url": pg_db_url, "redis_url": redis_url}
+    )
+    factory = partial(build_state, routed_models, live)
+    app = create_app(factory, [])
+    async with LifespanManager(app):
+        transport = ASGITransport(app=app)
+        async with AsyncClient(transport=transport, base_url=BASE_URL) as client:
+            yield client
 
 
 @pytest_asyncio.fixture
