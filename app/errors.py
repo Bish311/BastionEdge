@@ -47,3 +47,7 @@ class UnknownToolError(BastionError):
 
 class RegistryClosedError(BastionError):
     pass
+
+
+class BodyTooLargeError(BastionError):
+    pass

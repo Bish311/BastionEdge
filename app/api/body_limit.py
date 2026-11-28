@@ -2,6 +2,7 @@ from collections.abc import Awaitable, Callable, MutableMapping
 from typing import Any
 
 from app.api.routes_firewall import MAX_PDF_BYTES, SCAN_PATH
+from app.errors import BodyTooLargeError
 
 MULTIPART_OVERHEAD_BYTES = 65_536
 MAX_BODY_BYTES = MAX_PDF_BYTES + MULTIPART_OVERHEAD_BYTES
@@ -15,8 +16,10 @@ Send = Callable[[Message], Awaitable[None]]
 ASGIApp = Callable[[Scope, Receive, Send], Awaitable[None]]
 
 
-class BodyTooLargeError(Exception):
-    pass
+def _declared_too_large(value: bytes, limit: int) -> bool:
+    if not value.isdigit():
+        return True
+    return int(value) > limit
 
 
 class BodyLimitMiddleware:
@@ -35,7 +38,7 @@ class BodyLimitMiddleware:
             await self.app(scope, receive, send)
             return
         for name, value in scope["headers"]:
-            if name == CONTENT_LENGTH and int(value) > self.limit:
+            if name == CONTENT_LENGTH and _declared_too_large(value, self.limit):
                 await self._reject(send)
                 return
         seen = 0

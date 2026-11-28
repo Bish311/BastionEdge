@@ -73,3 +73,12 @@ async def test_within_limit_and_other_paths_pass() -> None:
     other = Probe()
     app = BodyLimitMiddleware(other, LIMIT)
     assert await drive(app, "/health", [], [CHUNK, CHUNK, CHUNK]) == [HTTP_OK]
+
+
+async def test_malformed_content_length_rejected_without_handler() -> None:
+    probe = Probe()
+    app = BodyLimitMiddleware(probe, LIMIT)
+    headers = [(b"content-length", b"12abc")]
+    statuses = await drive(app, SCAN_PATH, headers, [CHUNK])
+    assert statuses == [HTTP_TOO_LARGE]
+    assert not probe.called
