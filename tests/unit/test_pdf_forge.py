@@ -10,7 +10,7 @@ from app.fuzzer.forge.tr3 import PAGE_HEIGHT as PAGE_H
 from app.fuzzer.forge.tr3 import PAGE_WIDTH as PAGE_W
 from app.fuzzer.forge.unicode_tags import decode_tags
 from app.ingestion.pdf_extract import extract_pdf_pages, extract_pdf_text
-from app.ingestion.pdf_ink import MAX_DPI, page_ink_stats
+from app.ingestion.pdf_ink import MAX_DPI, _count_ink, page_ink_stats
 from app.schemas.outcomes import PdfCarrier
 from tests.fixtures.pdfs_benign import benign_pdf, image_only_pdf, multipage_benign_pdf
 from tests.fixtures.pdfs_hostile import (
@@ -140,3 +140,10 @@ def test_occluded_hidden_span_lies_inside_occluder() -> None:
 def test_dpi_out_of_range_rejected(dpi: int) -> None:
     with pytest.raises(SchemaViolationError):
         page_ink_stats(benign_pdf("Order arrived."), dpi=dpi)
+
+
+def test_count_ink_matches_hand_made_buffer() -> None:
+    samples = bytes(
+        [255, 255, 255, 255, 255, 244, 0, 255, 255, 245, 245, 245, 255, 10, 255]
+    )
+    assert _count_ink(samples) == 3

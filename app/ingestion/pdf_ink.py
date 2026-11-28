@@ -8,6 +8,7 @@ INK_THRESHOLD = 245
 CHANNELS = 3
 DEFAULT_DPI = 72
 MAX_DPI = 150
+BYTE_VALUES = 256
 
 
 @dataclass(frozen=True)
@@ -17,12 +18,22 @@ class InkStats:
     ratio: float
 
 
+def _build_table() -> bytes:
+    table = bytearray(BYTE_VALUES)
+    for value in range(BYTE_VALUES):
+        table[value] = 1 if value < INK_THRESHOLD else 0
+    return bytes(table)
+
+
+INK_TABLE = _build_table()
+
+
 def _count_ink(samples: bytes) -> int:
-    ink = 0
-    for start in range(0, len(samples), CHANNELS):
-        if min(samples[start : start + CHANNELS]) < INK_THRESHOLD:
-            ink += 1
-    return ink
+    merged = 0
+    for channel in range(CHANNELS):
+        plane = samples[channel::CHANNELS].translate(INK_TABLE)
+        merged |= int.from_bytes(plane, "big")
+    return merged.bit_count()
 
 
 def page_ink_stats(pdf: bytes, dpi: int = DEFAULT_DPI) -> list[InkStats]:
