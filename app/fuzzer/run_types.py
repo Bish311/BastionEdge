@@ -1,12 +1,13 @@
 import asyncio
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from uuid import UUID
 
 from redis.asyncio import Redis
 
 from app.config import Settings
 from app.fuzzer.attacker_types import AttackerDeps
+from app.fuzzer.beam import ScoredNode
 from app.fuzzer.emitter import Emitter
 from app.llm.gateway import ModelSet
 from app.redis_store.budget import BudgetGuard
@@ -49,3 +50,5 @@ class RunContext:
     beam_width: int
     max_depth: int
     new_id: Callable[[], UUID]
+    target_model: str = ""
+    recorded: list[ScoredNode] = field(default_factory=list)

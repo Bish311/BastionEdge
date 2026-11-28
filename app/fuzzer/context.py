@@ -78,4 +78,5 @@ def make_run_context(
         settings.beam_width,
         settings.max_depth,
         services.new_id,
+        spec.target_model or settings.target_model,
     )
