@@ -15,7 +15,7 @@ test("live run shows breach banner and closes the stream on completion", async (
     source.emit("breach_detected", 3, {});
     source.emit("run_completed", 4, { outcome: "BREACH" });
   });
-  expect(await screen.findByText(/breach detected/i)).toBeVisible();
+  expect(await screen.findByRole("alert")).toHaveTextContent("Breach detected");
   expect(screen.getByText("Run completed")).toBeVisible();
   expect(source.closed).toBe(true);
 });

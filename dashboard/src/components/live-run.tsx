@@ -72,7 +72,7 @@ export function LiveRun({
         {state.outcome === null ? null : <OutcomeBadge outcome={state.outcome} />}
       </p>
       {state.breach ? (
-        <Alert variant="destructive">
+        <Alert variant="destructive" role="alert">
           <AlertDescription>Breach detected</AlertDescription>
         </Alert>
       ) : null}
