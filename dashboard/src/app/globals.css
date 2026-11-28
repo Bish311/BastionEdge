@@ -128,3 +128,10 @@
     @apply font-sans;
   }
 }
+:root {
+  --viz-bar: #257de0;
+}
+
+.dark {
+  --viz-bar: #338ced;
+}

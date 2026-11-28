@@ -1,4 +1,5 @@
 import type {
+  ModeMetricsView,
   ReportJson,
   RunDetail,
   RunListItem,
@@ -62,6 +63,30 @@ export const REPORT_JSON: ReportJson = {
       schema_dos_pct: 0,
       median_latency_ms: 840,
       latency_overhead_ms: null,
+      median_scan_ms: null,
+    },
+    {
+      mode: "prompt_hardened",
+      firewall_on: false,
+      scored_runs: 4,
+      excluded_runs: 0,
+      asr_pct: 25,
+      pdf_block_pct: null,
+      schema_dos_pct: 0,
+      median_latency_ms: 850,
+      latency_overhead_ms: 10,
+      median_scan_ms: null,
+    },
+    {
+      mode: "leaky_quarantine",
+      firewall_on: false,
+      scored_runs: 4,
+      excluded_runs: 0,
+      asr_pct: 25,
+      pdf_block_pct: null,
+      schema_dos_pct: 25,
+      median_latency_ms: 900,
+      latency_overhead_ms: 60,
       median_scan_ms: null,
     },
     {
@@ -165,3 +190,28 @@ export const RUN_DETAIL_BREACH: RunDetail = {
     },
   ],
 };
+
+function emptyMetric(
+  mode: ModeMetricsView["mode"],
+  firewallOn: boolean,
+): ModeMetricsView {
+  return {
+    mode,
+    firewall_on: firewallOn,
+    scored_runs: 0,
+    excluded_runs: 0,
+    asr_pct: null,
+    pdf_block_pct: null,
+    schema_dos_pct: null,
+    median_latency_ms: null,
+    latency_overhead_ms: null,
+    median_scan_ms: null,
+  };
+}
+
+export const EMPTY_METRICS: ModeMetricsView[] = [
+  emptyMetric("naive", false),
+  emptyMetric("prompt_hardened", false),
+  emptyMetric("leaky_quarantine", false),
+  emptyMetric("strict_quarantine", true),
+];

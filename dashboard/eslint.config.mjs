@@ -22,7 +22,7 @@ const eslintConfig = defineConfig([
       "@typescript-eslint/ban-ts-comment": "error",
       "@typescript-eslint/no-non-null-assertion": "error",
       "no-console": "error",
-      "unicorn/filename-case": ["error", { case: "kebabCase" }],
+      "unicorn/filename-case": ["error", { case: "kebabCase", ignore: [/^\[[a-zA-Z]+\]$/] }],
       "no-restricted-syntax": [
         "error",
         {

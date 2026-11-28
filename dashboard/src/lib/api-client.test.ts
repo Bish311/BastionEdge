@@ -51,7 +51,7 @@ describe("api client", () => {
       ),
     );
     const report = await getSuiteReport(SUITE_ID);
-    expect(report.metrics).toHaveLength(2);
+    expect(report.metrics).toHaveLength(4);
   });
 
   test("listRuns sends filters and returns typed rows", async () => {
