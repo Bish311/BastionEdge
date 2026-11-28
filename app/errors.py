@@ -35,3 +35,11 @@ class EventPayloadError(BastionError):
 
 class PdfUnparseableError(BastionError):
     pass
+
+
+class ToolArgumentError(BastionError):
+    pass
+
+
+class UnknownToolError(BastionError):
+    pass
