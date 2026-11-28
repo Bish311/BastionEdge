@@ -48,27 +48,27 @@ async def build_state(
     redis = from_url(
         resolved.redis_url, socket_connect_timeout=REDIS_CONNECT_TIMEOUT_SECONDS
     )
-    store = EventStore(session_factory, SystemClock())
-    bus = RunEventBus(redis)
-
-    def emitter_factory(suite_id: UUID | None, run_id: UUID | None) -> Emitter:
-        return StoreEmitter(store, session_factory, bus, suite_id, run_id)
-
-    services = FuzzServices(
-        resolved,
-        models_factory(resolved),
-        redis,
-        emitter_factory,
-        uuid.uuid4,
-        asyncio.sleep,
-    )
-    state = AppState(
-        resolved, engine, session_factory, redis, store, bus, services, TaskRegistry()
-    )
+    tasks = TaskRegistry()
     try:
-        yield state
+        store = EventStore(session_factory, SystemClock())
+        bus = RunEventBus(redis)
+
+        def emitter_factory(suite_id: UUID | None, run_id: UUID | None) -> Emitter:
+            return StoreEmitter(store, session_factory, bus, suite_id, run_id)
+
+        services = FuzzServices(
+            resolved,
+            models_factory(resolved),
+            redis,
+            emitter_factory,
+            uuid.uuid4,
+            asyncio.sleep,
+        )
+        yield AppState(
+            resolved, engine, session_factory, redis, store, bus, services, tasks
+        )
     finally:
-        await state.tasks.shutdown()
+        await tasks.shutdown()
         await redis.aclose()
         await engine.dispose()
 

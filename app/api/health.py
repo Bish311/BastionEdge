@@ -1,3 +1,4 @@
+import asyncio
 from typing import Annotated
 
 from fastapi import APIRouter, Depends
@@ -9,23 +10,24 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.api.state import AppState, get_state
 
 router = APIRouter()
+PROBE_TIMEOUT_SECONDS = 2.0
 HTTP_OK = 200
 HTTP_UNAVAILABLE = 503
 
 
 @router.get("/health")
 async def health(state: Annotated[AppState, Depends(get_state)]) -> JSONResponse:
-    postgres = False
-    redis = False
     try:
-        async with state.engine.connect() as connection:
-            await connection.execute(text("SELECT 1"))
+        async with asyncio.timeout(PROBE_TIMEOUT_SECONDS):
+            async with state.engine.connect() as connection:
+                await connection.execute(text("SELECT 1"))
         postgres = True
-    except (SQLAlchemyError, OSError):
+    except (SQLAlchemyError, OSError, TimeoutError):
         postgres = False
     try:
-        redis = bool(await state.redis.ping())
-    except (RedisError, OSError):
+        async with asyncio.timeout(PROBE_TIMEOUT_SECONDS):
+            redis = bool(await state.redis.ping())
+    except (RedisError, OSError, TimeoutError):
         redis = False
     healthy = postgres and redis
     return JSONResponse(

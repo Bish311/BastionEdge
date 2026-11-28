@@ -1,14 +1,22 @@
 import asyncio
 from collections.abc import Coroutine
 
+from app.errors import RegistryClosedError
 from app.log_setup import get_logger
 
 
 class TaskRegistry:
     def __init__(self) -> None:
         self._tasks: dict[asyncio.Task[object], str] = {}
+        self._closed = False
+
+    def tracked(self) -> list[str]:
+        return list(self._tasks.values())
 
     def launch(self, name: str, coro: Coroutine[object, object, object]) -> None:
+        if self._closed:
+            coro.close()
+            raise RegistryClosedError(name)
         task = asyncio.create_task(coro, name=name)
         self._tasks[task] = name
         task.add_done_callback(self._finished)
@@ -30,6 +38,7 @@ class TaskRegistry:
         return False
 
     async def shutdown(self) -> None:
+        self._closed = True
         pending = list(self._tasks)
         for task in pending:
             task.cancel()

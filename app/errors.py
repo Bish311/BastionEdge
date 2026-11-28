@@ -43,3 +43,7 @@ class ToolArgumentError(BastionError):
 
 class UnknownToolError(BastionError):
     pass
+
+
+class RegistryClosedError(BastionError):
+    pass

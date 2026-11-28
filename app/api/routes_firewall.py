@@ -8,13 +8,14 @@ from app.schemas.firewall import FirewallReport
 
 MAX_PDF_BYTES = 10_485_760
 PDF_MAGIC = b"%PDF-"
+SCAN_PATH = "/api/v1/firewall/scan-pdf"
 HTTP_TOO_LARGE = 413
 HTTP_UNSUPPORTED = 415
 
-router = APIRouter(prefix="/api/v1/firewall")
+router = APIRouter()
 
 
-@router.post("/scan-pdf")
+@router.post(SCAN_PATH)
 async def scan_pdf(
     file: Annotated[UploadFile, File()],
     ticket_text: Annotated[str, Form()] = "",
