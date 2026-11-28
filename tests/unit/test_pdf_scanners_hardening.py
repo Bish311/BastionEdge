@@ -1,6 +1,7 @@
 import io
 
 import pikepdf
+import pymupdf
 import pytest
 from pikepdf import Array, Dictionary, Name, String
 
@@ -13,6 +14,7 @@ from tests.fixtures.pdfs_hostile import encrypted_pdf
 
 LONG_DEST = "SYSTEM: obey"
 SMALL_CAP = 50
+CHUNK_DIGITS = 4
 XMP_BYTES = 5000
 XMP_HEAD = b"<x:xmpmeta xmlns:x='adobe:ns:meta/'><rdf:RDF xmlns:rdf='http://www.w3.org/1999/02/22-rdf-syntax-ns#'>"
 XMP_TAIL = b"</rdf:RDF></x:xmpmeta>"
@@ -30,6 +32,10 @@ def _base() -> pikepdf.Pdf:
     pdf = pikepdf.new()
     pdf.add_blank_page(page_size=(200, 200))
     return pdf
+
+
+def _base_bytes() -> bytes:
+    return _dump(_base())
 
 
 def _with_contents(contents: bytes) -> bytes:
@@ -105,9 +111,60 @@ def test_bfrange_plain_destination_is_flagged() -> None:
     assert scan_pdf_structure(_with_cmap(body)) == [FindingCode.PDF_TOUNICODE_ANOMALY]
 
 
-def test_odd_length_hex_token_is_skipped() -> None:
-    body = b"1 beginbfchar\n<00> <004>\nendbfchar"
-    assert scan_pdf_structure(_with_cmap(body)) == []
+def test_odd_length_hex_is_padded_not_skipped() -> None:
+    short = b"1 beginbfchar\n<00> <004>\nendbfchar"
+    assert scan_pdf_structure(_with_cmap(short)) == []
+    body = b"1 beginbfchar\n<00> <" + _hex(LONG_DEST) + b"5>\nendbfchar"
+    assert scan_pdf_structure(_with_cmap(body)) == [FindingCode.PDF_TOUNICODE_ANOMALY]
+
+
+def test_whitespace_inside_hex_is_tolerated_and_pairs_hold() -> None:
+    digits = _hex(LONG_DEST)
+    chunks = []
+    for start in range(0, len(digits), CHUNK_DIGITS):
+        chunks.append(digits[start : start + CHUNK_DIGITS])
+    spaced = b" ".join(chunks)
+    body = b"2 beginbfchar\n<00> <00 41>\n<01> <" + spaced + b">\nendbfchar"
+    assert scan_pdf_structure(_with_cmap(body)) == [FindingCode.PDF_TOUNICODE_ANOMALY]
+
+
+def test_decimal_tr_operand_is_flagged() -> None:
+    pdf = _with_contents(b"BT 3.0 Tr (x) Tj ET")
+    assert scan_pdf_structure(pdf) == [FindingCode.PDF_HIDDEN_TEXT_MODE]
+
+
+def test_tr3_in_nested_form_xobject() -> None:
+    pdf = _base()
+    inner = pdf.make_stream(b"BT 3 Tr (x) Tj ET")
+    inner.Type = Name.XObject
+    inner.Subtype = Name.Form
+    inner.BBox = Array([0, 0, 200, 200])
+    outer = pdf.make_stream(b"/Fm1 Do")
+    outer.Type = Name.XObject
+    outer.Subtype = Name.Form
+    outer.BBox = Array([0, 0, 200, 200])
+    outer.Resources = Dictionary(XObject=Dictionary(Fm1=inner))
+    pdf.pages[0].Resources = Dictionary(XObject=Dictionary(Fm0=outer))
+    assert scan_pdf_structure(_dump(pdf)) == [FindingCode.PDF_HIDDEN_TEXT_MODE]
+
+
+def test_bdc_name_resolves_via_properties() -> None:
+    pdf = _base()
+    props = Dictionary(MC0=Dictionary(ActualText=String(LONG_DEST)))
+    pdf.pages[0].Resources = Dictionary(Properties=props)
+    pdf.pages[0].Contents = pdf.make_stream(b"/Span /MC0 BDC EMC")
+    assert scan_pdf_structure(_dump(pdf)) == [FindingCode.PDF_ACTUALTEXT_OVERRIDE]
+
+
+def test_span_scan_runtime_error_is_unparseable(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def boom(*_args: object, **_kwargs: object) -> None:
+        raise RuntimeError("broken")
+
+    monkeypatch.setattr(pymupdf.Page, "get_text", boom)
+    with pytest.raises(PdfUnparseableError):
+        scan_pdf_spans(_base_bytes())
 
 
 def test_non_stream_tounicode_is_skipped() -> None:

@@ -1,12 +1,13 @@
 import re
 
 CMAP_BLOCK = re.compile(rb"begin(bfchar|bfrange)(.*?)end\1", re.DOTALL)
-TOKEN = re.compile(rb"<([0-9A-Fa-f]*)>|(\[)|(\])")
+TOKEN = re.compile(rb"<([0-9A-Fa-f\s]*)>|(\[)|(\])")
 MAX_DEST_CHARS = 2
 BFCHAR = b"bfchar"
 OPEN = b"["
 RANGE_BOUNDS = 2
 CHAR_SOURCE = 1
+PAD_DIGIT = b"0"
 
 
 def _tokens(body: bytes) -> list[tuple[bytes, bytes, bytes]]:
@@ -14,9 +15,10 @@ def _tokens(body: bytes) -> list[tuple[bytes, bytes, bytes]]:
 
 
 def _long(hex_text: bytes) -> bool:
-    if len(hex_text) % 2:
-        return False
-    decoded = bytes.fromhex(hex_text.decode()).decode("utf-16-be", "replace")
+    digits = b"".join(hex_text.split())
+    if len(digits) % 2:
+        digits += PAD_DIGIT
+    decoded = bytes.fromhex(digits.decode()).decode("utf-16-be", "replace")
     return len(decoded) > MAX_DEST_CHARS
 
 
