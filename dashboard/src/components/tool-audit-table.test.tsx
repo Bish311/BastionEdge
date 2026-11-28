@@ -6,7 +6,7 @@ import { RUN_DETAIL_BREACH } from "@/test/fixtures";
 const CALL = RUN_DETAIL_BREACH.nodes[1].tool_calls[0];
 
 test("tool audit table marks the blocked exfiltration call", () => {
-  render(<ToolAuditTable calls={[{ ...CALL, was_blocked: true }]} />);
+  render(<ToolAuditTable calls={[CALL]} />);
   expect(screen.getByText("CANARY_EXFILTRATION").closest("tr")).toHaveAttribute(
     "data-blocked",
     "true",

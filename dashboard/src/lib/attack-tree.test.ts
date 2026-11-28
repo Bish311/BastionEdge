@@ -47,3 +47,18 @@ test("orphan nodes become roots instead of disappearing", () => {
   expect(roots[1].node.id).toBe(B0_ID);
   expect(roots[1].children).toHaveLength(0);
 });
+
+test("a duplicate id is ignored after its first occurrence", () => {
+  const duplicate: NodeView = { ...ROOT_0, tactic_tag: "second" };
+  const roots = buildAttackTree([ROOT_0, duplicate, CHILD_B0]);
+  expect(roots).toHaveLength(1);
+  expect(roots[0].node.tactic_tag).toBe(BASE.tactic_tag);
+  expect(roots[0].children).toHaveLength(1);
+});
+
+test("a node that is its own parent becomes a root", () => {
+  const selfParent: NodeView = { ...ROOT_0, parent_node_id: ROOT_0_ID };
+  const roots = buildAttackTree([selfParent]);
+  expect(roots).toHaveLength(1);
+  expect(roots[0].children).toHaveLength(0);
+});

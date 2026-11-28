@@ -9,6 +9,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import type { ToolCallView } from "@/lib/api-client";
+import { revealInvisible } from "@/lib/format";
 
 export function ToolAuditTable({ calls }: { calls: ToolCallView[] }) {
   if (calls.length === 0) {
@@ -29,7 +30,7 @@ export function ToolAuditTable({ calls }: { calls: ToolCallView[] }) {
             key={`${call.tool_name}-${position}`}
             data-blocked={call.was_blocked ? "true" : "false"}
           >
-            <TableCell>{call.tool_name}</TableCell>
+            <TableCell>{revealInvisible(call.tool_name)}</TableCell>
             <TableCell>
               <JsonBlock value={call.arguments} />
             </TableCell>

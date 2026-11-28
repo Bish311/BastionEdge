@@ -13,7 +13,7 @@ function TreeNode({ entry }: { entry: AttackTreeNode }) {
     <li className="space-y-2">
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span>depth {node.depth}</span>
-        <span className="font-medium">{node.tactic_tag}</span>
+        <span className="font-medium">{revealInvisible(node.tactic_tag)}</span>
         <span>score {node.progress_score ?? MISSING}</span>
         <OutcomeBadge outcome={node.outcome} />
       </div>
