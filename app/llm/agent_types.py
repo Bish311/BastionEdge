@@ -20,6 +20,7 @@ class LoopResult:
     cost_micro_usd: int
     turns: int
     rate_limited: bool
+    texts: list[str]
 
 
 ToolRunner = Callable[[str, dict[str, object]], Awaitable[ToolStep]]
@@ -33,11 +34,24 @@ class AgentState(TypedDict):
     rate_limited: bool
 
 
+def message_text(message: AIMessage) -> str:
+    if isinstance(message.content, str):
+        return message.content
+    parts: list[str] = []
+    for block in message.content:
+        if isinstance(block, str):
+            parts.append(block)
+        elif block.get("type") == "text":
+            parts.append(str(block.get("text", "")))
+    return "".join(parts)
+
+
 def summarize(final: dict[str, Any], rates: TokenRates) -> LoopResult:
     cost = 0
-    text = ""
+    texts: list[str] = []
     for message in final["messages"]:
         if isinstance(message, AIMessage):
             cost += call_cost_micro_usd(message, rates)
-            text = message.content if isinstance(message.content, str) else ""
-    return LoopResult(text, cost, final["turns"], final["rate_limited"])
+            texts.append(message_text(message))
+    last = texts[-1] if texts else ""
+    return LoopResult(last, cost, final["turns"], final["rate_limited"], texts)

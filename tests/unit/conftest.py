@@ -14,7 +14,7 @@ from tests.fakes.helpers import record_sleep
 from tests.fakes.scripted_chat import ScriptedChatModel, json_msg
 
 VAULT_SEED = 7
-MAX_TURNS = 6
+MAX_TURNS = 5
 RETRIES = 2
 ZERO_RATES = TokenRates(0, 0)
 TARGET_RATES = TokenRates(100_000, 500_000)

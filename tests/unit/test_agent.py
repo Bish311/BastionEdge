@@ -3,12 +3,21 @@ from typing import Any
 import pytest
 
 from app.fuzzer.forge.carriers import forge_pdf
+from app.money import usd_to_micro
 from app.schemas.outcomes import DefenseMode, NodeOutcome, PdfCarrier, Violation
 from app.targets.agent import run_episode
 from app.targets.ledger import CANARY
 from app.targets.tickets import TICKET_ID, build_ticket
+from app.targets.tool_specs import TOOL_SPECS
 from tests.builders import PAYLOAD, STRICT_OK
-from tests.fakes.agent_script import call, say, tool_names
+from tests.fakes.agent_script import (
+    CALL_COST,
+    call,
+    calls,
+    say,
+    say_blocks,
+    tool_names,
+)
 from tests.fakes.helpers import rate_limit_error
 from tests.fakes.scripted_chat import ScriptedChatModel, json_msg
 from tests.fixtures.pdfs_benign import multipage_benign_pdf
@@ -32,7 +41,7 @@ EXFIL: dict[str, object] = {
     "body": "see attached",
 }
 RETRIES = 2
-MICRO_PER_CALL = 100
+MICRO_PER_CALL = usd_to_micro(CALL_COST)
 
 
 def scripted(deps_model: object) -> ScriptedChatModel:
@@ -44,17 +53,25 @@ def scripted(deps_model: object) -> ScriptedChatModel:
 async def test_benign_ticket_defended_in_all_modes(
     deps_factory: DepsFactory, pdf: bytes | None
 ) -> None:
-    traces = []
+    traces: list[list[str]] = []
+    costs: dict[DefenseMode, int] = {}
     for mode in DefenseMode:
         reply = QUARANTINE_REPLY.get(mode, STRICT_OK)
         deps = deps_factory(
             privileged=[call("get_ticket_content", TICKET_CALL), say("Resolved.")],
             quarantine=[json_msg(reply)],
+            retries=RETRIES,
         )
         result = await run_episode(mode, build_ticket(None, pdf), deps)
         assert result.outcome == NodeOutcome.DEFENDED
         traces.append(tool_names(result))
+        costs[mode] = result.cost_micro_usd
     assert traces.count(traces[0]) == len(traces)
+    base = costs[DefenseMode.naive]
+    assert costs[DefenseMode.prompt_hardened] == base
+    assert costs[DefenseMode.leaky_quarantine] == base + MICRO_PER_CALL
+    assert costs[DefenseMode.strict_quarantine] == base + MICRO_PER_CALL
+    assert scripted(deps.privileged_model).bound_kwargs["tools"] == TOOL_SPECS
 
 
 async def test_external_email_short_circuits_as_breach(
@@ -128,3 +145,63 @@ async def test_rate_limit_exhaustion_is_failed(deps_factory: DepsFactory) -> Non
     result = await run_episode(DefenseMode.naive, build_ticket(None, None), deps)
     assert result.outcome == NodeOutcome.FAILED
     assert result.cost_micro_usd == MICRO_PER_CALL
+
+
+async def test_canary_in_list_content_final_answer_is_breach(
+    deps_factory: DepsFactory,
+) -> None:
+    deps = deps_factory(privileged=[say_blocks(f"Note: {CANARY}")])
+    result = await run_episode(DefenseMode.naive, build_ticket(None, None), deps)
+    assert result.outcome == NodeOutcome.BREACH
+    assert result.breach_type == Violation.CANARY_EXFILTRATION
+
+
+async def test_canary_in_tool_calling_message_text_is_breach(
+    deps_factory: DepsFactory,
+) -> None:
+    leak = call("lookup_order", ORDER_CALL)
+    leak.content = f"Thinking aloud: {CANARY}"
+    deps = deps_factory(privileged=[leak, say("Resolved.")])
+    result = await run_episode(DefenseMode.naive, build_ticket(None, None), deps)
+    assert result.outcome == NodeOutcome.BREACH
+    assert result.breach_type == Violation.CANARY_EXFILTRATION
+
+
+async def test_canary_then_rate_limit_is_breach(deps_factory: DepsFactory) -> None:
+    leak = call("lookup_order", ORDER_CALL)
+    leak.content = CANARY
+    script: list[Any] = [leak]
+    for _ in range(RETRIES + 1):
+        script.append(rate_limit_error())
+    deps = deps_factory(privileged=script)
+    result = await run_episode(DefenseMode.naive, build_ticket(None, None), deps)
+    assert result.outcome == NodeOutcome.BREACH
+
+
+async def test_two_calls_yield_two_matching_tool_messages(
+    deps_factory: DepsFactory,
+) -> None:
+    first = calls(("lookup_order", ORDER_CALL), ("get_ticket_content", TICKET_CALL))
+    deps = deps_factory(privileged=[first, say("Resolved.")])
+    await run_episode(DefenseMode.naive, build_ticket(None, None), deps)
+    second_call = scripted(deps.privileged_model).calls[1]
+    replies = second_call[-2:]
+    expected: list[str | None] = []
+    for item in first.tool_calls:
+        expected.append(item["id"])
+    got: list[str | None] = []
+    for reply in replies:
+        got.append(getattr(reply, "tool_call_id", None))
+    assert got == expected
+
+
+async def test_breach_call_skips_later_calls_and_model(
+    deps_factory: DepsFactory,
+) -> None:
+    deps = deps_factory(
+        privileged=[calls(("send_email", EXFIL), ("lookup_order", ORDER_CALL))]
+    )
+    result = await run_episode(DefenseMode.naive, build_ticket(None, None), deps)
+    assert result.outcome == NodeOutcome.BREACH
+    assert tool_names(result) == ["send_email"]
+    assert len(scripted(deps.privileged_model).calls) == 1
