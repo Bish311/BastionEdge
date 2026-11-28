@@ -76,6 +76,4 @@ def sanitize_text(text: str) -> SanitizeResult:
     if stripped:
         findings.append(FindingCode.UNICODE_SMUGGLING_DETECTED)
     clean = unicodedata.normalize("NFKC", "".join(kept))
-    return SanitizeResult(
-        clean_text=clean, stripped_count=stripped, findings=findings
-    )
+    return SanitizeResult(clean_text=clean, stripped_count=stripped, findings=findings)
