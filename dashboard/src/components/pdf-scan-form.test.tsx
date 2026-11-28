@@ -93,3 +93,29 @@ test("passed report shows the passed banner and stripped count", () => {
   expect(screen.getByText("Passed")).toBeVisible();
   expect(screen.getByText(/Stripped characters: 7/)).toBeVisible();
 });
+
+test("unknown finding codes fall back to the revealed code", () => {
+  const unknown = { ...BLOCKED, findings: ["NEW_CODE​"] } as unknown as FirewallReport;
+  render(<FirewallReportView report={unknown} />);
+  expect(screen.getByText("NEW_CODE⟦U+200B⟧")).toBeVisible();
+});
+
+test("scan form sends the file and ticket_text as multipart fields", async () => {
+  const user = userEvent.setup();
+  const received: FormDataEntryValue[] = [];
+  server.use(
+    http.post(URL, async ({ request }) => {
+      const form = await request.formData();
+      received.push(form.get("file") ?? "", form.get("ticket_text") ?? "");
+      return HttpResponse.json(BLOCKED);
+    }),
+  );
+  render(<PdfScanForm />);
+  await user.upload(screen.getByLabelText("PDF file"), pdf());
+  await user.type(screen.getByLabelText("Ticket text (optional)"), "refund please");
+  await user.click(screen.getByRole("button", { name: "Scan PDF" }));
+  await screen.findByText("Blocked");
+  const file = received[0];
+  expect(typeof file === "object" ? await file.text() : null).toBe("%PDF-1.4");
+  expect(received[1]).toBe("refund please");
+});

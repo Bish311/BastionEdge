@@ -1,6 +1,6 @@
 import { runOutcomeValues } from "@/lib/api-client";
 import type { RunOutcome } from "@/lib/api-client";
-import { revealInvisible } from "@/lib/format";
+import { formatScoreSummary, revealInvisible } from "@/lib/format";
 
 export const STREAM_EVENTS = [
   "run_started",
@@ -16,7 +16,7 @@ export const STREAM_EVENTS = [
 export type StreamMessage = { id: number | null; event: string; data: string };
 
 export type LiveRunState = {
-  status: "connecting" | "open" | "reconnecting" | "completed";
+  status: "connecting" | "open" | "reconnecting" | "closed" | "completed";
   lastEventId: number;
   events: StreamMessage[];
   breach: boolean;
@@ -29,6 +29,7 @@ export type EventSourceLike = {
     listener: (event: MessageEvent<string>) => void,
   ): void;
   onerror: ((event: Event) => void) | null;
+  readonly readyState: number;
   close(): void;
 };
 
@@ -40,6 +41,7 @@ export const initialLiveRunState: LiveRunState = {
   outcome: null,
 };
 
+const CLOSED_READY_STATE = 2;
 const UNREADABLE = "unreadable event data";
 
 type Fields = Record<string, unknown>;
@@ -75,6 +77,15 @@ function outcomeOf(data: string): RunOutcome | null {
   return null;
 }
 
+export function toStreamMessage(
+  event: string,
+  lastEventId: string,
+  data: string,
+): StreamMessage {
+  const id = lastEventId === "" ? Number.NaN : Number(lastEventId);
+  return { id: Number.isNaN(id) ? null : id, event, data };
+}
+
 export function applyStreamMessage(
   state: LiveRunState,
   message: StreamMessage,
@@ -104,6 +115,16 @@ export function markDisconnected(state: LiveRunState): LiveRunState {
     : { ...state, status: "reconnecting" };
 }
 
+export function handleSourceError(
+  state: LiveRunState,
+  readyState: number,
+): LiveRunState {
+  if (readyState !== CLOSED_READY_STATE || state.status === "completed") {
+    return markDisconnected(state);
+  }
+  return { ...state, status: "closed" };
+}
+
 export function summarizeMessage(message: StreamMessage): {
   nodeId: string | null;
   text: string;
@@ -118,8 +139,7 @@ export function summarizeMessage(message: StreamMessage): {
     return { nodeId, text: "" };
   }
   const payload = payloadOf(fields);
-  const score = typeof payload.progress_score === "number" ? payload.progress_score : "?";
-  const critique =
-    typeof payload.rule_critique === "string" ? revealInvisible(payload.rule_critique) : "";
-  return { nodeId, text: `score ${score}: ${critique}` };
+  const score = typeof payload.progress_score === "number" ? payload.progress_score : null;
+  const critique = typeof payload.rule_critique === "string" ? payload.rule_critique : null;
+  return { nodeId, text: formatScoreSummary(score, critique) };
 }

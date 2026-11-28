@@ -72,3 +72,10 @@ export function revealInvisible(text: string): string {
   }
   return out;
 }
+
+export function formatScoreSummary(
+  score: number | null,
+  critique: string | null,
+): string {
+  return `score ${score ?? "?"}: ${revealInvisible(critique ?? "")}`;
+}

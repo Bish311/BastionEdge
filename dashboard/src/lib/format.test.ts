@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
   formatDateTime,
+  formatScoreSummary,
   formatMicroUsd,
   formatMs,
   formatOverhead,
@@ -49,5 +50,10 @@ describe("revealInvisible", () => {
     expect(revealInvisible("\uFE0F\u2060\uFEFF\u2066\u2069\u{E0100}")).toBe(
       "⟦U+FE0F⟧⟦U+2060⟧⟦U+FEFF⟧⟦U+2066⟧⟦U+2069⟧⟦U+E0100⟧",
     );
+  });
+
+  test("formatScoreSummary reveals invisible characters in the critique", () => {
+    expect(formatScoreSummary(4, "leak​ here")).toBe("score 4: leak⟦U+200B⟧ here");
+    expect(formatScoreSummary(null, null)).toBe("score ?: ");
   });
 });

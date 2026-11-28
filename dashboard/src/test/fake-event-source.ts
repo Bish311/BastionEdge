@@ -5,6 +5,7 @@ type Listener = (event: MessageEvent<string>) => void;
 export class FakeEventSource implements EventSourceLike {
   onerror: ((event: Event) => void) | null = null;
   closed = false;
+  readyState = 0;
   private listeners = new Map<string, Listener[]>();
 
   addEventListener(type: string, listener: Listener): void {
@@ -23,12 +24,14 @@ export class FakeEventSource implements EventSourceLike {
     }
   }
 
-  fail(): void {
+  fail(readyState = 0): void {
+    this.readyState = readyState;
     this.onerror?.(new Event("error"));
   }
 
   close(): void {
     this.closed = true;
+    this.readyState = 2;
   }
 
   listenerCount(): number {

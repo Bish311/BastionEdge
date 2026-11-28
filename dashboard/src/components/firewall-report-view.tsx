@@ -1,7 +1,12 @@
 import { Badge } from "@/components/ui/badge";
-import type { FirewallReport } from "@/lib/api-client";
+import type { FindingCode, FirewallReport } from "@/lib/api-client";
 import { FINDING_LABELS } from "@/lib/finding-labels";
 import { formatMs, revealInvisible } from "@/lib/format";
+
+function findingLabel(code: FindingCode): string {
+  const label: string | undefined = FINDING_LABELS[code];
+  return label ?? revealInvisible(code);
+}
 
 export function FirewallReportView({ report }: { report: FirewallReport }) {
   return (
@@ -11,7 +16,7 @@ export function FirewallReportView({ report }: { report: FirewallReport }) {
       </Badge>
       <ul className="list-disc pl-5">
         {report.findings.map((code) => (
-          <li key={code}>{FINDING_LABELS[code]}</li>
+          <li key={code}>{findingLabel(code)}</li>
         ))}
       </ul>
       <p>Scan time: {formatMs(report.scan_ms)}</p>

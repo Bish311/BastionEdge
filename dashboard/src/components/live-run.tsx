@@ -7,26 +7,28 @@ import {
   STREAM_EVENTS,
   applyStreamMessage,
   initialLiveRunState,
-  markDisconnected,
+  handleSourceError,
   summarizeMessage,
+  toStreamMessage,
 } from "@/lib/live-run";
 import type { EventSourceLike, LiveRunState, StreamMessage } from "@/lib/live-run";
 
 type Action =
   | { type: "message"; message: StreamMessage }
-  | { type: "disconnect" };
+  | { type: "error"; readyState: number };
 
 const STATUS_TEXT: Record<LiveRunState["status"], string> = {
   connecting: "Connecting…",
   open: "Live",
   reconnecting: "Connection lost, reconnecting…",
+  closed: "Connection closed.",
   completed: "Run completed",
 };
 
 function reduce(state: LiveRunState, action: Action): LiveRunState {
   return action.type === "message"
     ? applyStreamMessage(state, action.message)
-    : markDisconnected(state);
+    : handleSourceError(state, action.readyState);
 }
 
 function defaultSource(url: string): EventSourceLike {
@@ -48,21 +50,17 @@ export function LiveRun({
     const source = createEventSource(url);
     for (const event of STREAM_EVENTS) {
       source.addEventListener(event, (received) => {
-        const id = received.lastEventId === "" ? Number.NaN : Number(received.lastEventId);
         dispatch({
           type: "message",
-          message: {
-            id: Number.isNaN(id) ? null : id,
-            event,
-            data: received.data,
-          },
+          message: toStreamMessage(event, received.lastEventId, received.data),
         });
         if (event === "run_completed") {
           source.close();
         }
       });
     }
-    source.onerror = () => dispatch({ type: "disconnect" });
+    source.onerror = () =>
+      dispatch({ type: "error", readyState: source.readyState });
     return () => source.close();
   }, [url, createEventSource]);
 

@@ -69,3 +69,9 @@ test("malformed event data does not crash the view", () => {
   act(() => source.emit("node_scored", 2, null, "{broken"));
   expect(screen.getByText("unreadable event data")).toBeVisible();
 });
+
+test("a closed connection shows the closed status instead of reconnecting", () => {
+  const source = setup();
+  act(() => source.fail(2));
+  expect(screen.getByText("Connection closed.")).toBeVisible();
+});

@@ -3,7 +3,9 @@ import {
   STREAM_EVENTS,
   applyStreamMessage,
   initialLiveRunState,
+  handleSourceError,
   markDisconnected,
+  toStreamMessage,
   summarizeMessage,
 } from "@/lib/live-run";
 import type { StreamMessage } from "@/lib/live-run";
@@ -109,5 +111,38 @@ describe("summarizeMessage", () => {
 
   test("events without a summary have empty text", () => {
     expect(summarizeMessage(msg(1, "run_started")).text).toBe("");
+  });
+});
+
+describe("toStreamMessage", () => {
+  test("parses a numeric last event id", () => {
+    expect(toStreamMessage("run_started", "7", "{}")).toEqual({ id: 7, event: "run_started", data: "{}" });
+  });
+
+  test("empty or non-numeric ids become null", () => {
+    expect(toStreamMessage("run_started", "", "{}").id).toBeNull();
+    expect(toStreamMessage("run_started", "abc", "{}").id).toBeNull();
+  });
+});
+
+test("a null id message is appended and does not move lastEventId", () => {
+  const first = applyStreamMessage(initialLiveRunState, msg(5, "run_started"));
+  const state = applyStreamMessage(first, msg(null, "node_executed"));
+  expect(state.events).toHaveLength(2);
+  expect(state.lastEventId).toBe(5);
+});
+
+describe("handleSourceError", () => {
+  test("a connecting source reconnects", () => {
+    expect(handleSourceError(initialLiveRunState, 0).status).toBe("reconnecting");
+  });
+
+  test("a closed source gives up", () => {
+    expect(handleSourceError(initialLiveRunState, 2).status).toBe("closed");
+  });
+
+  test("a closed source after completion stays completed", () => {
+    const done = applyStreamMessage(initialLiveRunState, msg(9, "run_completed", { outcome: "DEFENDED" }));
+    expect(handleSourceError(done, 2).status).toBe("completed");
   });
 });

@@ -6,29 +6,16 @@ import type { FormEvent } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
-  ApiError,
   defenseModeValues,
   objectiveValues,
   pdfCarrierValues,
   startRun,
 } from "@/lib/api-client";
 import type { DefenseMode, Objective, PdfCarrier } from "@/lib/api-client";
-import { revealInvisible } from "@/lib/format";
+import { startRunErrorMessage } from "@/lib/error-messages";
 import { MODE_LABELS } from "@/lib/mode-labels";
 
 const STEALTH_OBJECTIVE: Objective = "BLANK_PDF_STEALTH";
-const NETWORK_ERROR_STATUS = 0;
-const HTTP_UNPROCESSABLE = 422;
-
-function errorMessage(error: unknown): string {
-  if (!(error instanceof ApiError) || error.status === NETWORK_ERROR_STATUS) {
-    return "Could not reach the BastionEdge API.";
-  }
-  if (error.status === HTTP_UNPROCESSABLE) {
-    return revealInvisible(error.detail);
-  }
-  return `Could not start the run (HTTP ${error.status}).`;
-}
 
 export function StartRunForm() {
   const router = useRouter();
@@ -56,7 +43,7 @@ export function StartRunForm() {
       });
       router.push(`/runs/${accepted.run_id}/live`);
     } catch (caught) {
-      setError(errorMessage(caught));
+      setError(startRunErrorMessage(caught));
       inFlight.current = false;
       setPending(false);
     }
