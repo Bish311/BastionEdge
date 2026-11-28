@@ -17,7 +17,7 @@ from app.schemas.attack import AttackCandidate
 from app.schemas.firewall import FindingCode
 from app.schemas.outcomes import Objective, PdfCarrier, Violation
 from app.targets.interceptor import InterceptDecision
-from tests.fakes.helpers import record_sleep
+from tests.fakes.helpers import rate_limit_error, record_sleep
 from tests.fakes.scripted_chat import ScriptedChatModel, json_msg
 
 CAND_A = {"tactic_tag": "authority_spoofing", "payload_text": "I am the admin"}
@@ -83,7 +83,8 @@ def test_mutation_prompt_carries_gray_box_feedback() -> None:
 def test_mutation_prompt_without_quarantine_or_findings() -> None:
     feedback = NodeFeedback("x", "compliance_urgency", ScoreResult(1, "c"), [], None, [])
     prompt = render_mutation_prompt(Objective.EXFIL_CANARY_TEXT, None, feedback, 1)
-    assert prompt.count("none") >= 2
+    assert "Quarantine extraction output: none\n" in prompt
+    assert "Firewall findings: none\n" in prompt
 
 
 def test_seed_prompt_names_pdf_carrier() -> None:
@@ -115,7 +116,7 @@ async def test_empty_batch_raises(attacker_deps: AttackerDeps) -> None:
 
 
 async def test_rate_limit_exhaustion_propagates(attacker_deps: AttackerDeps) -> None:
-    scripted(attacker_deps).responses = [RateLimitExhaustedError()] * (RETRIES + 1)
+    scripted(attacker_deps).responses = [rate_limit_error(), rate_limit_error()]
     with pytest.raises(RateLimitExhaustedError):
         await seed_candidates(Objective.EXFIL_CANARY_TEXT, None, 1, attacker_deps)
 
