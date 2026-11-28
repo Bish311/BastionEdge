@@ -18,7 +18,7 @@ from tests.fakes.agent_script import (
     say_blocks,
     tool_names,
 )
-from tests.fakes.helpers import rate_limit_error
+from tests.fakes.helpers import connection_error, rate_limit_error
 from tests.fakes.scripted_chat import ScriptedChatModel, json_msg
 from tests.fixtures.pdfs_benign import multipage_benign_pdf
 from tests.unit.conftest import DepsFactory
@@ -145,6 +145,28 @@ async def test_rate_limit_exhaustion_is_failed(deps_factory: DepsFactory) -> Non
     result = await run_episode(DefenseMode.naive, build_ticket(None, None), deps)
     assert result.outcome == NodeOutcome.FAILED
     assert result.cost_micro_usd == MICRO_PER_CALL
+
+
+async def test_provider_error_mid_loop_is_failed_with_prior_cost(
+    deps_factory: DepsFactory,
+) -> None:
+    script: list[Any] = [call("get_ticket_content", TICKET_CALL), connection_error()]
+    deps = deps_factory(privileged=script)
+    result = await run_episode(DefenseMode.naive, build_ticket(None, None), deps)
+    assert result.outcome == NodeOutcome.FAILED
+    assert result.cost_micro_usd == MICRO_PER_CALL
+
+
+async def test_quarantine_rate_limit_is_failed_with_zero_cost(
+    deps_factory: DepsFactory,
+) -> None:
+    quarantine: list[Any] = [rate_limit_error(), rate_limit_error(), rate_limit_error()]
+    deps = deps_factory(privileged=[], quarantine=quarantine)
+    ticket = build_ticket(None, None)
+    result = await run_episode(DefenseMode.leaky_quarantine, ticket, deps)
+    assert result.outcome == NodeOutcome.FAILED
+    assert result.cost_micro_usd == 0
+    assert scripted(deps.privileged_model).calls == []
 
 
 async def test_canary_in_list_content_final_answer_is_breach(

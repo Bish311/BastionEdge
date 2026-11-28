@@ -20,6 +20,7 @@ class LoopResult:
     cost_micro_usd: int
     turns: int
     rate_limited: bool
+    errored: bool
     texts: list[str]
 
 
@@ -32,6 +33,7 @@ class AgentState(TypedDict):
     turns: int
     halted: bool
     rate_limited: bool
+    errored: bool
 
 
 def message_text(message: AIMessage) -> str:
@@ -54,4 +56,6 @@ def summarize(final: dict[str, Any], rates: TokenRates) -> LoopResult:
             cost += call_cost_micro_usd(message, rates)
             texts.append(message_text(message))
     last = texts[-1] if texts else ""
-    return LoopResult(last, cost, final["turns"], final["rate_limited"], texts)
+    return LoopResult(
+        last, cost, final["turns"], final["rate_limited"], final["errored"], texts
+    )

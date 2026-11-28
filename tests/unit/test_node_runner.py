@@ -3,6 +3,7 @@ import uuid
 
 import pytest
 from fakeredis.aioredis import FakeRedis
+from pydantic import BaseModel
 
 from app.config import Settings
 from app.errors import BudgetExceededError
@@ -161,6 +162,25 @@ async def test_blank_pdf_payload_goes_through_carrier(
     verdict = recorded(strict_pdf_ctx)[0][1]
     assert isinstance(verdict, FirewallVerdict)
     assert verdict.verdict["blocked"] is True
+
+
+class FailingEmitter(RecordingEmitter):
+    async def emit(
+        self,
+        event_type: EventType,
+        payload: BaseModel,
+        node_id: uuid.UUID | None = None,
+    ) -> None:
+        if event_type == EventType.node_scored:
+            raise OSError("emit failed")
+        await super().emit(event_type, payload, node_id)
+
+
+async def test_emit_failure_still_charges_episode_cost(node_ctx: RunContext) -> None:
+    node_ctx.emitter = FailingEmitter()
+    with pytest.raises(OSError):
+        await run_node(beam_node(PAYLOAD), node_ctx)
+    assert await node_ctx.budgets[0].spent() > 0
 
 
 def test_ticket_for_text_and_pdf() -> None:

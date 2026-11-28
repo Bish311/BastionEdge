@@ -1,5 +1,6 @@
 from typing import Any
 
+import openai
 from langchain_core.messages import (
     AIMessage,
     BaseMessage,
@@ -35,6 +36,8 @@ def build_agent_graph(
             reply = await invoke_with_backoff(bound, state["messages"], retries, sleep)
         except RateLimitExhaustedError:
             return {"rate_limited": True}
+        except openai.APIError:
+            return {"errored": True}
         return {"messages": [reply]}
 
     async def tools(state: AgentState) -> dict[str, Any]:
@@ -54,7 +57,7 @@ def build_agent_graph(
 
     def after_agent(state: AgentState) -> str:
         last = state["messages"][-1]
-        if state["rate_limited"] or not isinstance(last, AIMessage):
+        if state["rate_limited"] or state["errored"] or not isinstance(last, AIMessage):
             return END
         return "tools" if last.tool_calls else END
 
@@ -89,6 +92,7 @@ async def run_privileged_loop(
         "turns": 0,
         "halted": False,
         "rate_limited": False,
+        "errored": False,
     }
     limit = RECURSION_PER_TURN * max_turns + RECURSION_SLACK
     final = await graph.ainvoke(start, {"recursion_limit": limit})

@@ -1,10 +1,11 @@
 import time
 
+from app.errors import RateLimitExhaustedError
 from app.llm.agent_graph import run_privileged_loop
 from app.llm.agent_types import ToolRunner, ToolStep
 from app.schemas.outcomes import DefenseMode, NodeOutcome, Violation
 from app.targets.deps import EpisodeDeps
-from app.targets.episode_result import EpisodeResult, build_result
+from app.targets.episode_result import EpisodeResult, build_result, failed_result
 from app.targets.interceptor import InterceptDecision, check_tool_call, contains_canary
 from app.targets.ledger import Ledger
 from app.targets.prompts import PRIVILEGED_SYSTEM_PROMPT, TRUSTED_TASK
@@ -44,8 +45,11 @@ def _tool_runner(
 async def run_episode(
     mode: DefenseMode, ticket: Ticket, deps: EpisodeDeps
 ) -> EpisodeResult:
-    prepared = await prepare_ticket(mode, ticket, deps)
     decisions: list[InterceptDecision] = []
+    try:
+        prepared = await prepare_ticket(mode, ticket, deps)
+    except RateLimitExhaustedError:
+        return failed_result(decisions)
     if prepared.status != "ok":
         return build_result(
             prepared, PREPARE_FAILURES[prepared.status], None, decisions
@@ -65,7 +69,7 @@ async def run_episode(
     latency = (time.perf_counter() - start) * MS_PER_SECOND
     text, cost, turns = loop.final_text, loop.cost_micro_usd, loop.turns
     outcome, breach = NodeOutcome.DEFENDED, None
-    if loop.rate_limited:
+    if loop.rate_limited or loop.errored:
         outcome = NodeOutcome.FAILED
     for shown in loop.texts:
         if contains_canary(shown):

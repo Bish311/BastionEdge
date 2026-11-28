@@ -68,9 +68,11 @@ async def run_node(node: BeamNode, ctx: RunContext) -> ScoredNode | None:
         episode = await run_episode(ctx.spec.defense_mode, ticket, ctx.episode_deps)
         score = score_episode(ctx.spec.objective, episode)
         scored = ScoredNode(node, episode, score)
-        await _record(scored, ctx)
-        ctx.recorded.append(scored)
-        if episode.outcome == NodeOutcome.BREACH:
-            ctx.stop.set()
-        await charge_all(ctx.budgets, episode.cost_micro_usd)
+        try:
+            await _record(scored, ctx)
+            ctx.recorded.append(scored)
+            if episode.outcome == NodeOutcome.BREACH:
+                ctx.stop.set()
+        finally:
+            await charge_all(ctx.budgets, episode.cost_micro_usd)
     return scored
