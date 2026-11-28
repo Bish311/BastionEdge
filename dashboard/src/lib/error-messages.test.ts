@@ -30,6 +30,15 @@ describe("pageErrorMessage", () => {
     );
   });
 
+  test("the unreachable digest survives message stripping", () => {
+    const stripped = Object.assign(new Error("Server Components render"), {
+      digest: new ApiError(0, NETWORK_FAILURE).digest,
+    });
+    expect(pageErrorMessage(stripped)).toBe(
+      "Could not reach the BastionEdge API.",
+    );
+  });
+
   test("any other failure is generic", () => {
     const generic = "Something went wrong loading this page.";
     expect(pageErrorMessage(new ApiError(500, "Server Error"))).toBe(generic);

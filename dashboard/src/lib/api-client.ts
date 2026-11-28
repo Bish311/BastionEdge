@@ -30,18 +30,23 @@ export type ModeMetricsView = Schemas["ModeMetricsView"];
 export type ToolCallView = Schemas["ToolCallView"];
 
 const NETWORK_ERROR_STATUS = 0;
+export const UNREACHABLE_DIGEST = "BASTION_API_UNREACHABLE";
 export const NETWORK_FAILURE = "Network request failed";
 const DETAIL_SEPARATOR = "; ";
 
 export class ApiError extends Error {
   status: number;
   detail: string;
+  digest?: string;
 
   constructor(status: number, detail: string) {
     super(detail);
     this.name = "ApiError";
     this.status = status;
     this.detail = detail;
+    if (status === NETWORK_ERROR_STATUS) {
+      this.digest = UNREACHABLE_DIGEST;
+    }
   }
 }
 

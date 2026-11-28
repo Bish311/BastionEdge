@@ -1,4 +1,4 @@
-import { ApiError, NETWORK_FAILURE } from "@/lib/api-client";
+import { ApiError, UNREACHABLE_DIGEST } from "@/lib/api-client";
 import { revealInvisible } from "@/lib/format";
 
 const HTTP_CONFLICT = 409;
@@ -51,8 +51,8 @@ export function startSuiteErrorMessage(error: unknown): string {
   return `Could not start the suite (HTTP ${status}).`;
 }
 
-export function pageErrorMessage(error: Error): string {
-  if (error instanceof ApiError && error.detail === NETWORK_FAILURE) {
+export function pageErrorMessage(error: Error & { digest?: string }): string {
+  if (error.digest === UNREACHABLE_DIGEST) {
     return UNREACHABLE;
   }
   return GENERIC_PAGE_ERROR;
