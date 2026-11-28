@@ -1,3 +1,4 @@
+import asyncio
 import json
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
@@ -45,7 +46,7 @@ async def _leaky(ticket: Ticket, deps: EpisodeDeps) -> PreparedTicket:
 
 
 async def _strict(ticket: Ticket, deps: EpisodeDeps) -> PreparedTicket:
-    report = inspect_ticket(ticket.body, ticket.pdf)
+    report = await asyncio.to_thread(inspect_ticket, ticket.body, ticket.pdf)
     if report.blocked:
         return PreparedTicket("firewall_blocked", "", "", report, None, 0)
     result = await extract_strict(report.clean_text, deps)

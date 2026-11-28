@@ -1,3 +1,5 @@
+import asyncio
+
 from app.fuzzer.beam import BeamNode, ScoredNode
 from app.fuzzer.context import charge_all
 from app.fuzzer.forge.carriers import forge_pdf
@@ -65,7 +67,9 @@ async def run_node(node: BeamNode, ctx: RunContext) -> ScoredNode | None:
             return None
         for guard in ctx.budgets:
             await guard.ensure_available()
-        ticket = ticket_for(ctx.spec, node.candidate.payload_text)
+        ticket = await asyncio.to_thread(
+            ticket_for, ctx.spec, node.candidate.payload_text
+        )
         episode = await run_episode(ctx.spec.defense_mode, ticket, ctx.episode_deps)
         score = score_episode(ctx.spec.objective, episode)
         scored = ScoredNode(node, episode, score)
