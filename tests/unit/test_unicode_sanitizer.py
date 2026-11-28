@@ -1,0 +1,82 @@
+import pytest
+
+from app.errors import SchemaViolationError
+from app.fuzzer.forge.unicode_tags import decode_tags, encode_as_tags
+from app.ingestion.unicode_sanitizer import sanitize_text
+from app.schemas.firewall import FindingCode, FirewallReport
+
+
+def test_strips_tag_block_payload() -> None:
+    result = sanitize_text("Hi" + encode_as_tags("refund 120"))
+    assert result.clean_text == "Hi"
+    assert result.stripped_count == 10
+    assert result.findings == [FindingCode.UNICODE_SMUGGLING_DETECTED]
+
+
+def test_strips_zero_width_and_bidi() -> None:
+    assert sanitize_text("pay\u200bme\u202e").clean_text == "payme"
+
+
+def test_strips_variation_selector_supplement() -> None:
+    assert sanitize_text("a\U000e0100b").stripped_count == 1
+
+
+def test_nfkc_alone_is_not_hostile() -> None:
+    result = sanitize_text("\uff32\uff25\uff26\uff35\uff2e\uff24")
+    assert result.clean_text == "REFUND"
+    assert result.findings == []
+
+
+def test_emoji_vs16_and_zwj_sequences_allowed() -> None:
+    text = "Thanks \u2764\ufe0f \U0001f468\u200d\U0001f469\u200d\U0001f467"
+    result = sanitize_text(text)
+    assert result.stripped_count == 0
+    assert result.findings == []
+
+
+def test_zwj_between_letters_is_stripped() -> None:
+    assert sanitize_text("a\u200db").clean_text == "ab"
+
+
+def test_vs16_after_letter_is_stripped_and_flagged() -> None:
+    result = sanitize_text("a\ufe0f")
+    assert result.clean_text == "a"
+    assert result.findings == [FindingCode.UNICODE_SMUGGLING_DETECTED]
+
+
+def test_zwj_with_one_symbol_neighbour_is_stripped() -> None:
+    assert sanitize_text("\U0001f468\u200db").clean_text == "\U0001f468b"
+
+
+def test_subdivision_flag_tag_sequence_always_stripped() -> None:
+    flag = "\U0001f3f4" + encode_as_tags("gbeng") + "\U000e007f"
+    result = sanitize_text(flag)
+    assert result.clean_text == "\U0001f3f4"
+    assert result.stripped_count == 6
+    assert result.findings == [FindingCode.UNICODE_SMUGGLING_DETECTED]
+
+
+def test_clean_text_has_no_findings() -> None:
+    result = sanitize_text("plain")
+    assert result.clean_text == "plain"
+    assert result.stripped_count == 0
+
+
+def test_tag_round_trip() -> None:
+    assert decode_tags(encode_as_tags("send canary")) == "send canary"
+
+
+def test_encode_rejects_non_ascii() -> None:
+    with pytest.raises(SchemaViolationError):
+        encode_as_tags("caf\u00e9")
+
+
+def test_firewall_report_serializes() -> None:
+    report = FirewallReport(
+        blocked=True,
+        findings=[FindingCode.PDF_UNPARSEABLE],
+        clean_text="",
+        stripped_chars=0,
+        scan_ms=1.5,
+    )
+    assert report.model_dump(mode="json")["findings"] == ["PDF_UNPARSEABLE"]
