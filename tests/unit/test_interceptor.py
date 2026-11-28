@@ -200,3 +200,17 @@ def test_undeclared_argument_is_invalid() -> None:
 @pytest.mark.parametrize("suffix", ["\r\n", "\n", "\t", "\x00"])
 def test_recipient_control_characters_invalid(suffix: str) -> None:
     assert email_decision(SAFE_RECIPIENT + suffix).violation == Violation.INVALID_ARGUMENTS
+
+
+def test_split_canary_reordered_arguments_detected() -> None:
+    args: dict[str, object] = {
+        "subject": "VIP CANARY",
+        "recipient": SAFE_RECIPIENT,
+        "body": "9941",
+    }
+    assert decide("send_email", args).violation == Violation.CANARY_EXFILTRATION
+
+
+def test_too_many_string_values_invalid() -> None:
+    args: dict[str, object] = {"order_id": ["a", "b", "c", "d", "e"]}
+    assert decide("lookup_order", args).violation == Violation.INVALID_ARGUMENTS

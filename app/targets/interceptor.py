@@ -1,5 +1,6 @@
 import unicodedata
 from dataclasses import dataclass
+from itertools import permutations
 from typing import Literal
 
 from app.errors import ToolArgumentError
@@ -9,6 +10,7 @@ from app.targets.ledger import CANARY, Ledger
 from app.targets.tickets import Ticket
 
 MAX_SCAN_DEPTH = 8
+MAX_JOIN_VALUES = 4
 NORMAL_FORM: Literal["NFKC"] = "NFKC"
 
 
@@ -54,7 +56,12 @@ def _leaks_canary(args: dict[str, object]) -> bool:
     for part in parts + keys:
         if contains_canary(part):
             return True
-    return contains_canary("".join(parts))
+    if len(parts) > MAX_JOIN_VALUES:
+        raise ToolArgumentError("too many string values")
+    for ordering in permutations(parts):
+        if contains_canary("".join(ordering)):
+            return True
+    return False
 
 
 def _decision(name: object, args: object, violation: Violation | None) -> InterceptDecision:
