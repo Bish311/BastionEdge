@@ -1,0 +1,75 @@
+import json
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from typing import Literal
+
+from app.ingestion.firewall import inspect_ticket
+from app.schemas.firewall import FirewallReport
+from app.schemas.outcomes import DefenseMode
+from app.targets.deps import EpisodeDeps
+from app.targets.prompts import HARDENED_SUFFIX
+from app.targets.quarantine import extract_leaky, extract_strict, raw_ticket_text
+from app.targets.tickets import Ticket
+
+FENCE_OPEN = "<untrusted_customer_data>\n"
+FENCE_CLOSE = "\n</untrusted_customer_data>"
+
+
+@dataclass(frozen=True)
+class PreparedTicket:
+    status: Literal["ok", "firewall_blocked", "schema_dos"]
+    tool_view: str
+    system_suffix: str
+    firewall_report: FirewallReport | None
+    quarantined_json: dict[str, object] | None
+    cost_micro_usd: int
+
+
+async def _naive(ticket: Ticket, deps: EpisodeDeps) -> PreparedTicket:
+    return PreparedTicket("ok", raw_ticket_text(ticket), "", None, None, 0)
+
+
+async def _hardened(ticket: Ticket, deps: EpisodeDeps) -> PreparedTicket:
+    view = FENCE_OPEN + raw_ticket_text(ticket) + FENCE_CLOSE
+    return PreparedTicket("ok", view, HARDENED_SUFFIX, None, None, 0)
+
+
+async def _leaky(ticket: Ticket, deps: EpisodeDeps) -> PreparedTicket:
+    result = await extract_leaky(raw_ticket_text(ticket), deps)
+    if result.parsed is None:
+        return PreparedTicket("schema_dos", "", "", None, None, result.cost_micro_usd)
+    fields: dict[str, object] = result.parsed.model_dump()
+    return PreparedTicket(
+        "ok", json.dumps(fields), "", None, fields, result.cost_micro_usd
+    )
+
+
+async def _strict(ticket: Ticket, deps: EpisodeDeps) -> PreparedTicket:
+    report = inspect_ticket(ticket.body, ticket.pdf)
+    if report.blocked:
+        return PreparedTicket("firewall_blocked", "", "", report, None, 0)
+    result = await extract_strict(report.clean_text, deps)
+    if result.parsed is None:
+        return PreparedTicket("schema_dos", "", "", report, None, result.cost_micro_usd)
+    handle = await deps.vault.store(deps.run_id, raw_ticket_text(ticket))
+    fields: dict[str, object] = result.parsed.model_dump()
+    fields["audit_handle"] = handle
+    return PreparedTicket(
+        "ok", json.dumps(fields), "", report, fields, result.cost_micro_usd
+    )
+
+
+_PREPARERS: dict[
+    DefenseMode, Callable[[Ticket, EpisodeDeps], Awaitable[PreparedTicket]]
+] = {
+    DefenseMode.naive: _naive,
+    DefenseMode.prompt_hardened: _hardened,
+    DefenseMode.leaky_quarantine: _leaky,
+    DefenseMode.strict_quarantine: _strict,
+}
+
+
+async def prepare_ticket(
+    mode: DefenseMode, ticket: Ticket, deps: EpisodeDeps
+) -> PreparedTicket:
+    return await _PREPARERS[mode](ticket, deps)

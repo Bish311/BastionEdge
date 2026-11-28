@@ -9,7 +9,6 @@ from langchain_core.callbacks import (
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import AIMessage, BaseMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
-from langchain_core.runnables import Runnable
 from pydantic import Field
 
 
@@ -54,8 +53,11 @@ class ScriptedChatModel(BaseChatModel):
     ) -> ChatResult:
         return self._next(messages)
 
+    def bind(self, **kwargs: Any) -> Any:
+        self.bound_kwargs = dict(kwargs)
+        return super().bind(**kwargs)
+
     def bind_tools(
         self, tools: Sequence[Any], **kwargs: Any
-    ) -> Runnable[Any, AIMessage]:
-        self.bound_kwargs = {"tools": tools, **kwargs}
-        return self.bind(tools=tools)
+    ) -> Any:
+        return self.bind(tools=tools, **kwargs)

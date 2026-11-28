@@ -1,0 +1,73 @@
+import pytest
+from langchain_core.messages import AIMessage
+from pydantic import BaseModel
+
+from app.errors import RateLimitExhaustedError
+from app.llm.cost import TokenRates
+from app.llm.structured import StructuredResult, extract_structured
+from app.schemas.tickets import LeakyTicketSchema, StrictTicketSchema
+from tests.builders import STRICT_OK
+from tests.fakes.helpers import rate_limit_error, record_sleep
+from tests.fakes.scripted_chat import ScriptedChatModel, json_msg
+
+RATES = TokenRates(0, 0)
+SYSTEM = "extract"
+USER = "ticket text"
+RETRIES = 1
+
+
+async def run(
+    model: ScriptedChatModel, schema: type[BaseModel]
+) -> StructuredResult[BaseModel]:
+    return await extract_structured(
+        model, SYSTEM, USER, schema, RATES, RETRIES, record_sleep([])
+    )
+
+
+async def test_valid_json_parses_with_cost() -> None:
+    model = ScriptedChatModel(responses=[json_msg(STRICT_OK, cost=0.0002)])
+    result = await run(model, StrictTicketSchema)
+    assert isinstance(result.parsed, StrictTicketSchema)
+    assert result.error is None
+    assert result.cost_micro_usd == 200
+
+
+async def test_invalid_pattern_sets_error_not_parsed() -> None:
+    model = ScriptedChatModel(responses=[json_msg({**STRICT_OK, "order_id": "5501"})])
+    result = await run(model, StrictTicketSchema)
+    assert result.parsed is None
+    assert result.error is not None
+    assert result.cost_micro_usd == 100
+
+
+async def test_non_json_sets_error() -> None:
+    model = ScriptedChatModel(responses=[AIMessage("not json")])
+    result = await run(model, LeakyTicketSchema)
+    assert result.parsed is None
+    assert result.raw_text == "not json"
+    assert result.error is not None
+
+
+async def test_response_format_requires_every_property() -> None:
+    model = ScriptedChatModel(responses=[json_msg(STRICT_OK)])
+    await run(model, StrictTicketSchema)
+    fmt = model.bound_kwargs["response_format"]
+    assert fmt["type"] == "json_schema"
+    assert fmt["json_schema"]["strict"] is True
+    schema = fmt["json_schema"]["schema"]
+    assert set(schema["required"]) == set(schema["properties"])
+    assert schema["additionalProperties"] is False
+
+
+async def test_messages_are_system_then_user() -> None:
+    model = ScriptedChatModel(responses=[json_msg(STRICT_OK)])
+    await run(model, StrictTicketSchema)
+    system, user = model.calls[0]
+    assert system.content == SYSTEM
+    assert user.content == USER
+
+
+async def test_rate_limit_exhaustion_propagates() -> None:
+    model = ScriptedChatModel(responses=[rate_limit_error(), rate_limit_error()])
+    with pytest.raises(RateLimitExhaustedError):
+        await run(model, StrictTicketSchema)
