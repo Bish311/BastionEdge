@@ -1,6 +1,5 @@
 from typing import Any
 
-import openai
 from langchain_core.messages import (
     AIMessage,
     BaseMessage,
@@ -11,11 +10,10 @@ from langchain_core.messages import (
 from langgraph.graph import END, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
-from app.errors import RateLimitExhaustedError
 from app.llm.agent_types import AgentState, LoopResult, Sleep, ToolRunner, summarize
 from app.llm.cost import TokenRates
 from app.llm.gateway import ChatModel
-from app.llm.retry import invoke_with_backoff
+from app.llm.retry import guarded_reply
 
 RECURSION_PER_TURN = 2
 RECURSION_SLACK = 3
@@ -32,13 +30,7 @@ def build_agent_graph(
     bound = model.bind_tools(tool_specs)
 
     async def agent(state: AgentState) -> dict[str, Any]:
-        try:
-            reply = await invoke_with_backoff(bound, state["messages"], retries, sleep)
-        except RateLimitExhaustedError:
-            return {"rate_limited": True}
-        except openai.APIError:
-            return {"errored": True}
-        return {"messages": [reply]}
+        return await guarded_reply(bound, state["messages"], retries, sleep)
 
     async def tools(state: AgentState) -> dict[str, Any]:
         last = state["messages"][-1]
