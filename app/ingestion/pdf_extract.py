@@ -30,6 +30,8 @@ def extract_pdf_pages(pdf: bytes) -> list[str]:
             pike_doc = stack.enter_context(pikepdf.open(io.BytesIO(pdf)))
             if fitz_doc.needs_pass:
                 raise PdfUnparseableError("password-protected pdf")
+            if len(pike_doc.pages) != len(fitz_doc):
+                raise PdfUnparseableError("page count mismatch")
             for index, page in enumerate(fitz_doc):
                 text = page.get_text(clip=pymupdf.INFINITE_RECT())
                 parts = [text]
@@ -40,6 +42,9 @@ def extract_pdf_pages(pdf: bytes) -> list[str]:
     except (
         pymupdf.FileDataError,
         ValueError,
+        IndexError,
+        TypeError,
+        RuntimeError,
         pikepdf.PdfError,
         pikepdf.PasswordError,
     ) as exc:

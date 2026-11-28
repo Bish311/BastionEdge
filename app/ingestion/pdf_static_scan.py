@@ -83,6 +83,13 @@ def scan_pdf_structure(pdf: bytes) -> list[FindingCode]:
                 if isinstance(obj, pikepdf.Stream):
                     found.extend(_stream_codes(obj))
             found.extend(_info_codes(doc))
-    except (ValueError, pikepdf.PdfError, pikepdf.PasswordError) as exc:
+    except (
+        ValueError,
+        IndexError,
+        TypeError,
+        RuntimeError,
+        pikepdf.PdfError,
+        pikepdf.PasswordError,
+    ) as exc:
         raise PdfUnparseableError(f"unparseable pdf: {exc}") from exc
     return list(dict.fromkeys(found))

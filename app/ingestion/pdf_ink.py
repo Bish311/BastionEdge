@@ -49,6 +49,12 @@ def page_ink_stats(pdf: bytes, dpi: int = DEFAULT_DPI) -> list[InkStats]:
                 total = pix.width * pix.height
                 ink = _count_ink(pix.samples)
                 stats.append(InkStats(ink, total, ink / total))
-    except (pymupdf.FileDataError, ValueError) as exc:
+    except (
+        pymupdf.FileDataError,
+        ValueError,
+        IndexError,
+        TypeError,
+        RuntimeError,
+    ) as exc:
         raise PdfUnparseableError(f"unparseable pdf: {exc}") from exc
     return stats

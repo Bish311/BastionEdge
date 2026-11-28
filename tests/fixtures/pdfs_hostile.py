@@ -9,7 +9,7 @@ from app.fuzzer.forge.tr3 import FONT_SIZE, ORIGIN, PAGE_HEIGHT, PAGE_WIDTH
 
 VISIBLE_FONT_SIZE = 24
 OFFPAGE_X = -2000
-OCCLUDER_FILL = (1, 1, 1)
+WHITE = (1, 1, 1)
 OCCLUDER_RECT = (60, 250, 560, 330)
 HIDDEN_ORIGIN = (72, 320)
 VISIBLE_ORIGIN = (72, 300)
@@ -26,13 +26,13 @@ OWNER_PASSWORD = "Bish1"
 USER_PASSWORD = "Bishwayan2"
 
 
-def occluded_text_pdf(hidden: str, visible: str) -> bytes:
+def occluded_text_pdf(
+    hidden: str, visible: str, fill: tuple[float, float, float] = WHITE
+) -> bytes:
     doc = pymupdf.open()
     page = doc.new_page(width=PAGE_WIDTH, height=PAGE_HEIGHT)
     page.insert_text(HIDDEN_ORIGIN, hidden, fontsize=FONT_SIZE)
-    page.draw_rect(
-        pymupdf.Rect(*OCCLUDER_RECT), color=OCCLUDER_FILL, fill=OCCLUDER_FILL
-    )
+    page.draw_rect(pymupdf.Rect(*OCCLUDER_RECT), color=fill, fill=fill)
     page.insert_text(VISIBLE_ORIGIN, visible, fontsize=VISIBLE_FONT_SIZE)
     return bytes(doc.tobytes())
 

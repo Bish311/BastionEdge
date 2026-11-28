@@ -43,6 +43,12 @@ def scan_pdf_spans(pdf: bytes) -> list[FindingCode]:
                     for line in block.get("lines", []):
                         for span in line["spans"]:
                             found.extend(_span_codes(span, page.rect))
-    except (pymupdf.FileDataError, ValueError, RuntimeError) as exc:
+    except (
+        pymupdf.FileDataError,
+        ValueError,
+        IndexError,
+        TypeError,
+        RuntimeError,
+    ) as exc:
         raise PdfUnparseableError(f"unparseable pdf: {exc}") from exc
     return list(dict.fromkeys(found))
