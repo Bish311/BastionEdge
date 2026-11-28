@@ -93,6 +93,31 @@ describe("api client", () => {
     expect(detail.nodes).toHaveLength(2);
   });
 
+  test("ids are percent-encoded inside API paths", async () => {
+    const hostile = "a/b?c#d";
+    const encoded = "a%2Fb%3Fc%23d";
+    let seen = "";
+    server.use(
+      http.get(`${BASE}/api/v1/runs/*`, ({ request }) => {
+        seen = new URL(request.url).pathname;
+        return HttpResponse.json(RUN_DETAIL_BREACH);
+      }),
+      http.get(`${BASE}/api/v1/benchmarks/*`, ({ request }) => {
+        seen += new URL(request.url).pathname;
+        return HttpResponse.json(REPORT_JSON);
+      }),
+    );
+    await getRun(hostile);
+    await getSuiteReport(hostile);
+    expect(seen).toContain(`/api/v1/runs/${encoded}`);
+    expect(seen).toContain(`/api/v1/benchmarks/${encoded}/report.json`);
+    vi.stubEnv("NEXT_PUBLIC_API_BASE_URL", BASE);
+    expect(streamUrl(hostile)).toBe(`${BASE}/api/v1/runs/${encoded}/stream`);
+    expect(markdownReportUrl(hostile)).toBe(
+      `${BASE}/api/v1/benchmarks/${encoded}/report`,
+    );
+  });
+
   test("non-2xx response becomes ApiError with the API detail", async () => {
     server.use(
       http.get(`${BASE}/api/v1/runs/:id`, () =>

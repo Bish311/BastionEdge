@@ -15,22 +15,8 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { ApiError, startSuite } from "@/lib/api-client";
-
-const HTTP_CONFLICT = 409;
-const NETWORK_ERROR_STATUS = 0;
-
-function errorMessage(error: unknown): string {
-  const status =
-    error instanceof ApiError ? error.status : NETWORK_ERROR_STATUS;
-  if (status === HTTP_CONFLICT) {
-    return "A benchmark suite is already running.";
-  }
-  if (status === NETWORK_ERROR_STATUS) {
-    return "Could not reach the BastionEdge API.";
-  }
-  return `Could not start the suite (HTTP ${status}).`;
-}
+import { startSuite } from "@/lib/api-client";
+import { startSuiteErrorMessage } from "@/lib/error-messages";
 
 export function StartSuiteButton() {
   const router = useRouter();
@@ -52,7 +38,7 @@ export function StartSuiteButton() {
       setOpen(false);
       router.push(`/suites/${accepted.suite_id}`);
     } catch (caught) {
-      setError(errorMessage(caught));
+      setError(startSuiteErrorMessage(caught));
       setOpen(false);
     } finally {
       inFlight.current = false;

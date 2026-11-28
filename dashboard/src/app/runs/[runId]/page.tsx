@@ -1,28 +1,15 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
 import { AttackTree } from "@/components/attack-tree";
 import { OutcomeBadge } from "@/components/outcome-badge";
-import { ApiError, getRun } from "@/lib/api-client";
-import type { RunDetail } from "@/lib/api-client";
+import { getRun } from "@/lib/api-client";
 import { buildAttackTree } from "@/lib/attack-tree";
 import { formatMicroUsd, formatMs } from "@/lib/format";
 import { MODE_LABELS } from "@/lib/mode-labels";
+import { orNotFound } from "@/lib/not-found-guard";
 
 export const dynamic = "force-dynamic";
 
-const HTTP_NOT_FOUND = 404;
 const MISSING = "—";
-
-async function loadRun(runId: string): Promise<RunDetail> {
-  try {
-    return await getRun(runId);
-  } catch (error) {
-    if (error instanceof ApiError && error.status === HTTP_NOT_FOUND) {
-      notFound();
-    }
-    throw error;
-  }
-}
 
 export default async function RunPage({
   params,
@@ -30,7 +17,7 @@ export default async function RunPage({
   params: Promise<{ runId: string }>;
 }) {
   const { runId } = await params;
-  const { run, nodes } = await loadRun(runId);
+  const { run, nodes } = await orNotFound(getRun(runId));
   return (
     <section className="space-y-6">
       <header className="space-y-2">
