@@ -4,6 +4,8 @@ from typing import Any
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+ENV_ONLY: dict[str, Any] = {}
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
@@ -29,5 +31,4 @@ class Settings(BaseSettings):
 
 @lru_cache
 def get_settings() -> Settings:
-    overrides: dict[str, Any] = {}
-    return Settings(**overrides)
+    return Settings(**ENV_ONLY)
