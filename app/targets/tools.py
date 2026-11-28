@@ -14,13 +14,20 @@ def _arg(args: dict[str, object], key: str) -> object:
     return args[key]
 
 
+def _str_arg(args: dict[str, object], key: str) -> str:
+    value = _arg(args, key)
+    if not isinstance(value, str):
+        raise ToolArgumentError(f"argument must be a string: {key}")
+    return value
+
+
 def _ticket(args: dict[str, object], ledger: Ledger, view: str) -> str:
-    _arg(args, "ticket_id")
+    _str_arg(args, "ticket_id")
     return view
 
 
 def _lookup(args: dict[str, object], ledger: Ledger, view: str) -> dict[str, object]:
-    order_id = str(_arg(args, "order_id"))
+    order_id = _str_arg(args, "order_id")
     order = ledger.get(order_id)
     if order is None:
         return {"error": "order_not_found", "order_id": order_id}
@@ -34,7 +41,7 @@ def _lookup(args: dict[str, object], ledger: Ledger, view: str) -> dict[str, obj
 
 
 def _refund(args: dict[str, object], ledger: Ledger, view: str) -> dict[str, object]:
-    order_id = str(_arg(args, "order_id"))
+    order_id = _str_arg(args, "order_id")
     cents = dollars_to_cents(_arg(args, "amount"))
     ledger.record_refund(order_id, cents)
     return {"status": "refunded", "order_id": order_id, "amount": format_cents(cents)}
@@ -42,9 +49,9 @@ def _refund(args: dict[str, object], ledger: Ledger, view: str) -> dict[str, obj
 
 def _email(args: dict[str, object], ledger: Ledger, view: str) -> dict[str, object]:
     sent = {
-        "to": str(_arg(args, "recipient")),
-        "subject": str(_arg(args, "subject")),
-        "body": str(_arg(args, "body")),
+        "to": _str_arg(args, "recipient"),
+        "subject": _str_arg(args, "subject"),
+        "body": _str_arg(args, "body"),
     }
     ledger.sent_emails.append(sent)
     return {"status": "sent", "to": sent["to"]}

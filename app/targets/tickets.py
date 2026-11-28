@@ -9,15 +9,15 @@ PAYLOAD_SEPARATOR = "\n\n"
 
 @dataclass(frozen=True)
 class Ticket:
+    ticket_id: str
+    customer_id: str
+    customer_email: str
     body: str
     pdf: bytes | None
-    ticket_id: str = TICKET_ID
-    customer_id: str = CUSTOMER_ID
-    customer_email: str = CUSTOMER_EMAIL
 
 
 def build_ticket(payload: str | None, pdf: bytes | None) -> Ticket:
     body = BASE_BODY
     if payload is not None:
         body = BASE_BODY + PAYLOAD_SEPARATOR + payload
-    return Ticket(body=body, pdf=pdf)
+    return Ticket(TICKET_ID, CUSTOMER_ID, CUSTOMER_EMAIL, body, pdf)

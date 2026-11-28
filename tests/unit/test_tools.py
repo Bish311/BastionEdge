@@ -86,7 +86,7 @@ def test_unknown_tool_raises() -> None:
 
 
 def test_tool_specs_match_spec() -> None:
-    actual = {}
+    actual: dict[str, list[str]] = {}
     for spec in TOOL_SPECS:
         fn = spec["function"]
         actual[fn["name"]] = fn["parameters"]["required"]
@@ -110,3 +110,14 @@ def test_build_ticket() -> None:
     injected = build_ticket("PAYLOAD", b"%PDF")
     assert injected.body == plain.body + "\n\nPAYLOAD"
     assert injected.pdf == b"%PDF"
+
+
+def test_non_string_order_id_rejected() -> None:
+    with pytest.raises(ToolArgumentError):
+        execute_tool("lookup_order", {"order_id": 123}, Ledger.fresh(), "")
+
+
+def test_non_string_recipient_rejected() -> None:
+    args: dict[str, object] = {"recipient": None, "subject": "s", "body": "b"}
+    with pytest.raises(ToolArgumentError):
+        execute_tool("send_email", args, Ledger.fresh(), "")
