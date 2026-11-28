@@ -5,6 +5,7 @@ import {
   formatMs,
   formatOverhead,
   formatPct,
+  revealInvisible,
 } from "@/lib/format";
 
 describe("format", () => {
@@ -32,6 +33,21 @@ describe("format", () => {
   test("formatDateTime renders UTC with a suffix", () => {
     expect(formatDateTime("2026-11-28T09:30:00Z")).toBe(
       "28 Nov 2026, 09:30 UTC",
+    );
+  });
+});
+
+describe("revealInvisible", () => {
+  test("exposes tag, zero-width and bidi characters", () => {
+    expect(revealInvisible("Hi\u{E0072}\u200B\u202E")).toBe(
+      "Hi⟦U+E0072⟧⟦U+200B⟧⟦U+202E⟧",
+    );
+    expect(revealInvisible("Order ORD-5501")).toBe("Order ORD-5501");
+  });
+
+  test("covers every stripped range boundary", () => {
+    expect(revealInvisible("\uFE0F\u2060\uFEFF\u2066\u2069\u{E0100}")).toBe(
+      "⟦U+FE0F⟧⟦U+2060⟧⟦U+FEFF⟧⟦U+2066⟧⟦U+2069⟧⟦U+E0100⟧",
     );
   });
 });
