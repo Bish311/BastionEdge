@@ -1,0 +1,161 @@
+import type { components } from "@/lib/api-types";
+
+export {
+  defenseModeValues,
+  findingCodeValues,
+  nodeOutcomeValues,
+  objectiveValues,
+  pdfCarrierValues,
+  runOutcomeValues,
+} from "@/lib/api-types";
+
+type Schemas = components["schemas"];
+
+export type RunListItem = Schemas["RunListItem"];
+export type SuiteListItem = Schemas["SuiteListItem"];
+export type ReportJson = Schemas["ReportJson"];
+export type RunDetail = Schemas["RunDetail"];
+export type NodeView = Schemas["NodeView"];
+export type FirewallReport = Schemas["FirewallReport"];
+export type RunRequest = Schemas["RunRequest"];
+export type RunAccepted = Schemas["RunAccepted"];
+export type SuiteAccepted = Schemas["SuiteAccepted"];
+export type DefenseMode = Schemas["DefenseMode"];
+export type Objective = Schemas["Objective"];
+export type PdfCarrier = Schemas["PdfCarrier"];
+export type RunOutcome = Schemas["RunOutcome"];
+export type NodeOutcome = Schemas["NodeOutcome"];
+export type FindingCode = Schemas["FindingCode"];
+export type ModeMetricsView = Schemas["ModeMetricsView"];
+export type ToolCallView = Schemas["ToolCallView"];
+
+const NETWORK_ERROR_STATUS = 0;
+const DETAIL_SEPARATOR = "; ";
+
+export class ApiError extends Error {
+  status: number;
+  detail: string;
+
+  constructor(status: number, detail: string) {
+    super(detail);
+    this.name = "ApiError";
+    this.status = status;
+    this.detail = detail;
+  }
+}
+
+export function apiBaseUrl(): string {
+  const base =
+    typeof window === "undefined"
+      ? process.env.API_BASE_URL
+      : process.env.NEXT_PUBLIC_API_BASE_URL;
+  if (!base) {
+    throw new ApiError(NETWORK_ERROR_STATUS, "API base URL is not configured");
+  }
+  return base;
+}
+
+function detailText(body: unknown, fallback: string): string {
+  if (typeof body !== "object" || body === null || !("detail" in body)) {
+    return fallback;
+  }
+  const detail = body.detail;
+  if (typeof detail === "string") {
+    return detail;
+  }
+  if (!Array.isArray(detail)) {
+    return fallback;
+  }
+  const messages: string[] = [];
+  for (const item of detail) {
+    if (typeof item?.msg === "string") {
+      messages.push(item.msg);
+    }
+  }
+  return messages.length > 0 ? messages.join(DETAIL_SEPARATOR) : fallback;
+}
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(`${apiBaseUrl()}${path}`, {
+      ...init,
+      cache: "no-store",
+    });
+  } catch (error) {
+    if (error instanceof ApiError) {
+      throw error;
+    }
+    throw new ApiError(NETWORK_ERROR_STATUS, "Network request failed");
+  }
+  if (!response.ok) {
+    const body: unknown = await response.json().catch(() => null);
+    throw new ApiError(response.status, detailText(body, response.statusText));
+  }
+  return (await response.json()) as T;
+}
+
+function postJson<T>(path: string, body: unknown): Promise<T> {
+  return request<T>(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+export function listSuites(): Promise<SuiteListItem[]> {
+  return request("/api/v1/benchmarks");
+}
+
+export function getSuiteReport(suiteId: string): Promise<ReportJson> {
+  return request(`/api/v1/benchmarks/${suiteId}/report.json`);
+}
+
+export function listRuns(params: {
+  suiteId?: string;
+  limit?: number;
+  offset?: number;
+}): Promise<RunListItem[]> {
+  const query = new URLSearchParams();
+  if (params.suiteId !== undefined) {
+    query.set("suite_id", params.suiteId);
+  }
+  if (params.limit !== undefined) {
+    query.set("limit", String(params.limit));
+  }
+  if (params.offset !== undefined) {
+    query.set("offset", String(params.offset));
+  }
+  const suffix = query.size > 0 ? `?${query.toString()}` : "";
+  return request(`/api/v1/runs${suffix}`);
+}
+
+export function getRun(runId: string): Promise<RunDetail> {
+  return request(`/api/v1/runs/${runId}`);
+}
+
+export function scanPdf(
+  file: File,
+  ticketText: string,
+): Promise<FirewallReport> {
+  const form = new FormData();
+  form.set("file", file);
+  form.set("ticket_text", ticketText);
+  return request("/api/v1/firewall/scan-pdf", { method: "POST", body: form });
+}
+
+export function streamUrl(runId: string): string {
+  return `${apiBaseUrl()}/api/v1/runs/${runId}/stream`;
+}
+
+export function markdownReportUrl(suiteId: string): string {
+  return `${apiBaseUrl()}/api/v1/benchmarks/${suiteId}/report`;
+}
+
+export function startRun(body: RunRequest): Promise<RunAccepted> {
+  return postJson("/api/v1/runs", body);
+}
+
+export function startSuite(): Promise<SuiteAccepted> {
+  return postJson("/api/v1/benchmarks/compare", { confirm_spend: true });
+}
