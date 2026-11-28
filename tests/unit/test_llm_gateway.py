@@ -97,3 +97,23 @@ async def test_backoff_works_through_bound_runnable() -> None:
     assert result.content == "ok"
     assert model.calls == [[HumanMessage("hi")]]
     assert model.bound_kwargs == {"tools": []}
+
+
+def test_cost_fallback_rounds_half_up() -> None:
+    usage = {"input_tokens": 5, "output_tokens": 0, "total_tokens": 5}
+    assert call_cost_micro_usd(AIMessage("x", usage_metadata=usage), RATES) == 1
+
+
+@pytest.mark.parametrize("bad", ["0.1", {"a": 1}, float("nan"), float("inf"), -1.0])
+def test_cost_bad_reported_value_falls_back(bad: Any) -> None:
+    usage = {"input_tokens": 1000, "output_tokens": 2000, "total_tokens": 3000}
+    msg = AIMessage(
+        "x", response_metadata={"token_usage": {"cost": bad}}, usage_metadata=usage
+    )
+    assert call_cost_micro_usd(msg, RATES) == 1100
+
+
+async def test_scripted_model_exhausted_is_clear() -> None:
+    model = ScriptedChatModel(responses=[])
+    with pytest.raises(AssertionError, match="ScriptedChatModel exhausted"):
+        await model.ainvoke([HumanMessage("hi")])

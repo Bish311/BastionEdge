@@ -30,6 +30,7 @@ class ScriptedChatModel(BaseChatModel):
 
     def _next(self, messages: list[BaseMessage]) -> ChatResult:
         self.calls.append(list(messages))
+        assert self.responses, "ScriptedChatModel exhausted"
         item = self.responses.pop(0)
         if isinstance(item, Exception):
             raise item
