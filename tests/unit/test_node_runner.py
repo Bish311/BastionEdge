@@ -44,7 +44,6 @@ def beam_node(payload: str) -> BeamNode:
     return BeamNode(uuid.UUID(int=FIRST_ID), None, 0, 0, candidate)
 
 
-
 @pytest.fixture
 def node_ctx(fake_redis: FakeRedis) -> RunContext:
     script = [call("get_ticket_content", TICKET_CALL), say("Resolved within policy.")]

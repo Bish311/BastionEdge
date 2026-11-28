@@ -46,7 +46,9 @@ async def compare(_body: SuiteRequest, state: StateDep) -> SuiteAccepted:
     try:
         state.tasks.launch(f"{SUITE_PREFIX}{suite_id}", job)
     except RegistryClosedError as error:
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "server is shutting down") from error
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE, "server is shutting down"
+        ) from error
     try:
         await started
     except Exception as error:

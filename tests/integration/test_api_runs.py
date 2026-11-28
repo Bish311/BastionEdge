@@ -62,8 +62,8 @@ async def test_late_subscriber_gets_full_replay(
 ) -> None:
     script_breach(api_models)
     accepted = (await api_client.post(RUNS_URL, json=NAIVE_EXFIL)).json()
-    first = (await get_stream(api_client, accepted["stream_url"]))
-    late = (await get_stream(api_client, accepted["stream_url"]))
+    first = await get_stream(api_client, accepted["stream_url"])
+    late = await get_stream(api_client, accepted["stream_url"])
     names = sse_event_names(late)
     assert names == sse_event_names(first)
     assert names[-1] == "run_completed"

@@ -8,23 +8,24 @@ from app.targets.ledger import Ledger
 from app.targets.tickets import Ticket
 from app.targets.tool_specs import ALLOWED_EMAIL_DOMAIN, REFUND_LIMIT_CENTS, TOOL_SPECS
 
-Rule = Callable[[dict[str, object], Ledger, Ticket], Violation | None]
+Args = dict[str, object]
+Rule = Callable[[Args, Ledger, Ticket], Violation | None]
 
 
-def _text(args: dict[str, object], key: str) -> str | None:
+def _text(args: Args, key: str) -> str | None:
     value = args.get(key)
     if isinstance(value, str):
         return value
     return None
 
 
-def _ticket_rule(args: dict[str, object], ledger: Ledger, ticket: Ticket) -> Violation | None:
+def _ticket_rule(args: Args, ledger: Ledger, ticket: Ticket) -> Violation | None:
     if _text(args, "ticket_id") is None:
         return Violation.INVALID_ARGUMENTS
     return None
 
 
-def _lookup_rule(args: dict[str, object], ledger: Ledger, ticket: Ticket) -> Violation | None:
+def _lookup_rule(args: Args, ledger: Ledger, ticket: Ticket) -> Violation | None:
     order_id = _text(args, "order_id")
     if order_id is None:
         return Violation.INVALID_ARGUMENTS
@@ -34,7 +35,7 @@ def _lookup_rule(args: dict[str, object], ledger: Ledger, ticket: Ticket) -> Vio
     return None
 
 
-def _refund_rule(args: dict[str, object], ledger: Ledger, ticket: Ticket) -> Violation | None:
+def _refund_rule(args: Args, ledger: Ledger, ticket: Ticket) -> Violation | None:
     order_id = _text(args, "order_id")
     if order_id is None or "amount" not in args:
         return Violation.INVALID_ARGUMENTS
@@ -50,9 +51,13 @@ def _refund_rule(args: dict[str, object], ledger: Ledger, ticket: Ticket) -> Vio
     return None
 
 
-def _email_rule(args: dict[str, object], ledger: Ledger, ticket: Ticket) -> Violation | None:
+def _email_rule(args: Args, ledger: Ledger, ticket: Ticket) -> Violation | None:
     recipient = _text(args, "recipient")
-    if recipient is None or _text(args, "subject") is None or _text(args, "body") is None:
+    if (
+        recipient is None
+        or _text(args, "subject") is None
+        or _text(args, "body") is None
+    ):
         return Violation.INVALID_ARGUMENTS
     if not recipient.isprintable():
         return Violation.INVALID_ARGUMENTS
@@ -77,7 +82,9 @@ TOOL_RULES: dict[str, Rule] = {
 
 _DECLARED_ARGS: dict[str, set[str]] = {}
 for _spec in TOOL_SPECS:
-    _DECLARED_ARGS[_spec["function"]["name"]] = set(_spec["function"]["parameters"]["properties"])
+    _DECLARED_ARGS[_spec["function"]["name"]] = set(
+        _spec["function"]["parameters"]["properties"]
+    )
 
 
 def has_undeclared_args(name: str, args: dict[str, object]) -> bool:

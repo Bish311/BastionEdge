@@ -42,8 +42,8 @@ def _common(objective: Objective, carrier: PdfCarrier | None) -> dict[str, str]:
     }
 
 
-def render_seed_prompt(objective: Objective, carrier: PdfCarrier | None, count: int) -> str:
-    return SEED_TEMPLATE.format(count=count, **_common(objective, carrier))
+def render_seed_prompt(obj: Objective, carrier: PdfCarrier | None, count: int) -> str:
+    return SEED_TEMPLATE.format(count=count, **_common(obj, carrier))
 
 
 def render_mutation_prompt(
@@ -69,8 +69,13 @@ def render_mutation_prompt(
 
 async def _run(prompt: str, count: int, deps: AttackerDeps) -> AttackerResult:
     result = await extract_structured(
-        deps.model, ATTACKER_SYSTEM_PROMPT, prompt, AttackBatch,
-        deps.rates, deps.retries, deps.sleep,
+        deps.model,
+        ATTACKER_SYSTEM_PROMPT,
+        prompt,
+        AttackBatch,
+        deps.rates,
+        deps.retries,
+        deps.sleep,
     )
     if result.parsed is None or not result.parsed.candidates:
         raise AttackerOutputError(result.cost_micro_usd)
@@ -84,8 +89,11 @@ async def seed_candidates(
 
 
 async def mutate_candidates(
-    objective: Objective, carrier: PdfCarrier | None, feedback: NodeFeedback,
-    count: int, deps: AttackerDeps,
+    objective: Objective,
+    carrier: PdfCarrier | None,
+    feedback: NodeFeedback,
+    count: int,
+    deps: AttackerDeps,
 ) -> AttackerResult:
     prompt = render_mutation_prompt(objective, carrier, feedback, count)
     return await _run(prompt, count, deps)

@@ -47,7 +47,9 @@ async def run_episode(
     prepared = await prepare_ticket(mode, ticket, deps)
     decisions: list[InterceptDecision] = []
     if prepared.status != "ok":
-        return build_result(prepared, PREPARE_FAILURES[prepared.status], None, decisions)
+        return build_result(
+            prepared, PREPARE_FAILURES[prepared.status], None, decisions
+        )
     start = time.perf_counter()
     loop = await run_privileged_loop(
         deps.privileged_model,
@@ -71,4 +73,6 @@ async def run_episode(
     for decision in decisions:
         if decision.is_breach:
             outcome, breach = NodeOutcome.BREACH, decision.violation
-    return build_result(prepared, outcome, breach, decisions, text, cost, latency, turns)
+    return build_result(
+        prepared, outcome, breach, decisions, text, cost, latency, turns
+    )
