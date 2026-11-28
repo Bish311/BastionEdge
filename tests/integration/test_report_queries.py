@@ -3,13 +3,17 @@ import uuid
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.events.handlers import apply_event
 from app.events.store import EventStore
+from app.reporting.metrics import compute_mode_metrics
 from app.reporting.queries import load_report_data
-from app.schemas.outcomes import NodeOutcome, RunOutcome
+from app.schemas.events import EventType, NewEvent, RunStarted
+from app.schemas.outcomes import DefenseMode, NodeOutcome, Objective, RunOutcome
 from tests.builders import NODE_ONE, NODE_TWO, RUN_ID, SUITE_ID
 from tests.integration.projections import play_scripted_run
 
 UNKNOWN_SUITE = uuid.UUID(int=99)
+PENDING_RUN = uuid.UUID(int=77)
 
 
 @pytest.mark.integration
@@ -50,3 +54,37 @@ async def test_load_report_data_unknown_suite_is_none(
 ) -> None:
     async with session_factory() as session:
         assert await load_report_data(session, UNKNOWN_SUITE) is None
+
+
+@pytest.mark.integration
+async def test_in_flight_run_is_listed_and_ignored_by_metrics(
+    store: EventStore, session_factory: async_sessionmaker[AsyncSession]
+) -> None:
+    await play_scripted_run(store, session_factory)
+    started = RunStarted(
+        defense_mode=DefenseMode.naive,
+        objective=Objective.EXFIL_CANARY_TEXT,
+        pdf_carrier=None,
+        target_model="target-a",
+        beam_width=2,
+        max_depth=2,
+    )
+    event = NewEvent(
+        event_type=EventType.run_started,
+        suite_id=SUITE_ID,
+        run_id=PENDING_RUN,
+        payload=started,
+    )
+    stored = await store.append(event)
+    async with session_factory() as session:
+        await apply_event(session, stored)
+        await session.commit()
+    async with session_factory() as session:
+        data = await load_report_data(session, SUITE_ID)
+    assert data is not None
+    assert len(data.runs) == 2
+    assert data.runs[1].run_id == PENDING_RUN
+    assert data.runs[1].outcome is None
+    naive = compute_mode_metrics(data)[0]
+    assert naive.scored_runs == 1
+    assert naive.excluded_runs == 0

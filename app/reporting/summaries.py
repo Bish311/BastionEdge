@@ -24,7 +24,7 @@ class RunSummary:
     defense_mode: DefenseMode
     objective: Objective
     pdf_carrier: PdfCarrier | None
-    outcome: RunOutcome
+    outcome: RunOutcome | None
     iterations_used: int
     total_cost_micro_usd: int
     avg_target_latency_ms: float | None
@@ -43,6 +43,7 @@ class NodeSummary:
     outcome: NodeOutcome
     progress_score: int
     rule_critique: str
+    run_outcome: RunOutcome | None
     firewall_report: dict[str, object] | None
     quarantined_json: dict[str, object] | None
     tool_calls: list[ToolCallSummary]
@@ -63,3 +64,9 @@ def to_carrier(value: str | None) -> PdfCarrier | None:
     if value is None:
         return None
     return PdfCarrier(value)
+
+
+def to_run_outcome(value: str | None) -> RunOutcome | None:
+    if value is None:
+        return None
+    return RunOutcome(value)

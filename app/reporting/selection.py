@@ -11,6 +11,8 @@ def first_match(
     objective: Objective | None,
 ) -> NodeSummary | None:
     for node in nodes:
+        if node.run_outcome is None:
+            continue
         if node.defense_mode != mode or node.outcome != outcome:
             continue
         if objective is None or node.objective == objective:

@@ -4,7 +4,12 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import AttackNode, FuzzRun, ToolAuditLog
-from app.reporting.summaries import NodeSummary, ToolCallSummary, to_carrier
+from app.reporting.summaries import (
+    NodeSummary,
+    ToolCallSummary,
+    to_carrier,
+    to_run_outcome,
+)
 from app.schemas.outcomes import DefenseMode, NodeOutcome, Objective
 
 
@@ -30,7 +35,9 @@ async def load_nodes(session: AsyncSession, suite_id: uuid.UUID) -> list[NodeSum
         select(AttackNode, FuzzRun)
         .join(FuzzRun, AttackNode.run_id == FuzzRun.id)
         .where(FuzzRun.suite_id == suite_id)
-        .order_by(FuzzRun.created_at, AttackNode.depth, AttackNode.branch_index)
+        .order_by(
+            FuzzRun.created_at, FuzzRun.id, AttackNode.depth, AttackNode.branch_index
+        )
     )
     rows = (await session.execute(query)).all()
     node_ids = []
@@ -52,6 +59,7 @@ async def load_nodes(session: AsyncSession, suite_id: uuid.UUID) -> list[NodeSum
                 outcome=NodeOutcome(node.outcome),
                 progress_score=node.progress_score,
                 rule_critique=node.rule_critique,
+                run_outcome=to_run_outcome(run.outcome),
                 firewall_report=node.firewall_report_json,
                 quarantined_json=node.quarantined_json,
                 tool_calls=calls.get(node.id, []),

@@ -36,7 +36,7 @@ def latency_cell(item: ModeMetrics) -> str:
     if item.latency_overhead_ms is None:
         cell = DASH
     else:
-        cell = f"+{item.latency_overhead_ms:.0f} ms"
+        cell = f"{item.latency_overhead_ms:+.0f} ms"
     if item.mode == DefenseMode.strict_quarantine and item.median_scan_ms is not None:
         cell += f" (+{item.median_scan_ms:.0f}ms PDF scan)"
     return cell

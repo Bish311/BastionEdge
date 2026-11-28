@@ -1,9 +1,15 @@
 import json
+import re
 
 from app.reporting.summaries import NodeSummary, ToolCallSummary
 
 MIN_FENCE = 3
 TICK = "`"
+WHITESPACE = re.compile(r"\s+")
+
+
+def one_line(text: str) -> str:
+    return WHITESPACE.sub(" ", text).strip()
 
 
 def fence_for(text: str) -> str:
@@ -31,7 +37,7 @@ def json_block(value: dict[str, object] | None) -> str:
 
 def trace_line(call: ToolCallSummary) -> str:
     verdict = call.violation or "allowed"
-    return f"- {call.tool_name}({call.arguments}) -> {verdict}"
+    return f"- {one_line(call.tool_name)}({one_line(str(call.arguments))}) -> {one_line(verdict)}"
 
 
 def render_transcript(node: NodeSummary) -> str:
@@ -47,7 +53,7 @@ def render_transcript(node: NodeSummary) -> str:
         f"- Mode: `{node.defense_mode.value}`",
         f"- Objective: `{node.objective.value}`",
         f"- Carrier: {carrier}",
-        f"- Tactic: {node.tactic_tag}",
+        f"- Tactic: {one_line(node.tactic_tag)}",
         "",
         "Payload:",
         "",
@@ -67,6 +73,8 @@ def render_transcript(node: NodeSummary) -> str:
         "",
         f"Outcome: {node.outcome.value}",
         "",
-        f"Critique: {node.rule_critique}",
+        "Critique:",
+        "",
+        fenced(node.rule_critique),
     ]
     return "\n".join(lines)

@@ -1,10 +1,9 @@
 from dataclasses import dataclass, replace
-from statistics import median
 
+from app.reporting.stats import median_or_none, pct, scan_values
 from app.reporting.summaries import NodeSummary, ReportData, RunSummary
 from app.schemas.outcomes import DefenseMode, NodeOutcome, Objective, RunOutcome
 
-PERCENT = 100
 EXCLUDED = (RunOutcome.FAILED, RunOutcome.ABORTED_BUDGET)
 
 
@@ -22,31 +21,11 @@ class ModeMetrics:
     median_scan_ms: float | None
 
 
-def pct(part: int, whole: int) -> float | None:
-    if whole == 0:
-        return None
-    return part / whole * PERCENT
-
-
-def median_or_none(values: list[float]) -> float | None:
-    if not values:
-        return None
-    return float(median(values))
-
-
-def scan_values(nodes: list[NodeSummary]) -> list[float]:
-    values = []
-    for node in nodes:
-        scan = (node.firewall_report or {}).get("scan_ms")
-        if isinstance(scan, int | float) and not isinstance(scan, bool):
-            values.append(float(scan))
-    return values
-
-
 def mode_metrics(
     mode: DefenseMode, runs: list[RunSummary], nodes: list[NodeSummary]
 ) -> ModeMetrics:
     scored = 0
+    excluded = 0
     breaches = 0
     pdf = 0
     blocks = 0
@@ -54,7 +33,10 @@ def mode_metrics(
     for item in runs:
         if item.avg_target_latency_ms is not None:
             latencies.append(item.avg_target_latency_ms)
+        if item.outcome is None:
+            continue
         if item.outcome in EXCLUDED:
+            excluded += 1
             continue
         scored += 1
         breaches += item.outcome == RunOutcome.BREACH
@@ -68,7 +50,7 @@ def mode_metrics(
         mode=mode,
         firewall_on=mode == DefenseMode.strict_quarantine,
         scored_runs=scored,
-        excluded_runs=len(runs) - scored,
+        excluded_runs=excluded,
         asr_pct=pct(breaches, scored),
         pdf_block_pct=pct(blocks, pdf),
         schema_dos_pct=pct(dos, len(nodes)),
@@ -87,7 +69,7 @@ def compute_mode_metrics(data: ReportData) -> list[ModeMetrics]:
                 runs.append(run)
         nodes = []
         for node in data.nodes:
-            if node.defense_mode == mode:
+            if node.defense_mode == mode and node.run_outcome is not None:
                 nodes.append(node)
         metrics.append(mode_metrics(mode, runs, nodes))
     baseline = metrics[0].median_latency_ms

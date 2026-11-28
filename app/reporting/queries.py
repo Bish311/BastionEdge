@@ -5,14 +5,19 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import BenchmarkSuite, FuzzRun
 from app.reporting.node_queries import load_nodes
-from app.reporting.summaries import ReportData, RunSummary, to_carrier
-from app.schemas.outcomes import DefenseMode, Objective, RunOutcome
+from app.reporting.summaries import (
+    ReportData,
+    RunSummary,
+    to_carrier,
+    to_run_outcome,
+)
+from app.schemas.outcomes import DefenseMode, Objective
 
 
 async def load_runs(session: AsyncSession, suite_id: uuid.UUID) -> list[RunSummary]:
     query = (
         select(FuzzRun)
-        .where(FuzzRun.suite_id == suite_id, FuzzRun.outcome.is_not(None))
+        .where(FuzzRun.suite_id == suite_id)
         .order_by(FuzzRun.created_at, FuzzRun.id)
     )
     runs = []
@@ -23,7 +28,7 @@ async def load_runs(session: AsyncSession, suite_id: uuid.UUID) -> list[RunSumma
                 defense_mode=DefenseMode(row.defense_mode),
                 objective=Objective(row.objective),
                 pdf_carrier=to_carrier(row.pdf_carrier),
-                outcome=RunOutcome(str(row.outcome)),
+                outcome=to_run_outcome(row.outcome),
                 iterations_used=row.iterations_used,
                 total_cost_micro_usd=row.total_cost_micro_usd,
                 avg_target_latency_ms=row.avg_target_latency_ms,

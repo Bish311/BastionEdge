@@ -87,3 +87,39 @@ def test_transcripts_fall_back_and_skip_missing() -> None:
     ]
     assert node_numbers(select_transcripts(nodes)) == [2]
     assert select_transcripts([]) == []
+
+
+def test_pending_runs_and_nodes_are_ignored() -> None:
+    data = report_data(
+        runs=[run("naive", "BREACH"), run("naive", None), run("naive", "FAILED")],
+        nodes=[
+            node("naive", EXFIL, NodeOutcome.SCHEMA_DOS, 1, run_outcome=None),
+            node("naive", EXFIL, NodeOutcome.DEFENDED, 2),
+        ],
+    )
+    naive = compute_mode_metrics(data)[0]
+    assert naive.scored_runs == 1
+    assert naive.excluded_runs == 1
+    assert naive.schema_dos_pct == 0.0
+    pending = [node("naive", EXFIL, BREACH, 3, run_outcome=None)]
+    assert select_transcripts(pending) == []
+
+
+def test_negative_overhead_is_computed() -> None:
+    data = report_data(
+        runs=[
+            run("naive", "BREACH", latency=100.0),
+            run("prompt_hardened", "BREACH", latency=97.0),
+        ]
+    )
+    assert compute_mode_metrics(data)[1].latency_overhead_ms == -3.0
+
+
+def test_missing_or_non_numeric_scan_ms_is_tolerated() -> None:
+    nodes = [
+        node("strict_quarantine", PDF, BLOCKED, 1, scan_ms="fast"),
+        node("strict_quarantine", PDF, BLOCKED, 2),
+        node("strict_quarantine", PDF, BLOCKED, 3, scan_ms=True),
+        node("strict_quarantine", PDF, BLOCKED, 4, scan_ms=11),
+    ]
+    assert compute_mode_metrics(report_data(nodes=nodes))[3].median_scan_ms == 11.0

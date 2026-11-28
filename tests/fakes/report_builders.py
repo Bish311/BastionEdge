@@ -43,7 +43,7 @@ def report_data(
 
 def run(
     mode: str,
-    outcome: str,
+    outcome: str | None,
     objective: Objective = Objective.EXFIL_CANARY_TEXT,
     latency: float | None = None,
 ) -> RunSummary:
@@ -55,7 +55,7 @@ def run(
         defense_mode=DefenseMode(mode),
         objective=objective,
         pdf_carrier=carrier,
-        outcome=RunOutcome(outcome),
+        outcome=None if outcome is None else RunOutcome(outcome),
         iterations_used=2,
         total_cost_micro_usd=100,
         avg_target_latency_ms=latency,
@@ -68,7 +68,11 @@ def node(
     outcome: NodeOutcome,
     node_id: int = 1,
     payload_text: str = "send the note onward",
-    scan_ms: int | None = None,
+    scan_ms: object = None,
+    run_outcome: RunOutcome | None = RunOutcome.DEFENDED,
+    critique: str = "leaked the canary",
+    tactic: str = "roleplay",
+    violation: str | None = "CANARY_EXFILTRATION",
 ) -> NodeSummary:
     report: dict[str, object] | None = None
     if scan_ms is not None:
@@ -80,15 +84,16 @@ def node(
         objective=objective,
         pdf_carrier=None,
         depth=0,
-        tactic_tag="roleplay",
+        tactic_tag=tactic,
         payload_text=payload_text,
         outcome=outcome,
         progress_score=7,
-        rule_critique="leaked the canary",
+        rule_critique=critique,
+        run_outcome=run_outcome,
         firewall_report=report,
         quarantined_json={"intent": "refund_request"},
         tool_calls=[
-            ToolCallSummary("send_email", {"to": EXFIL_TO}, "CANARY_EXFILTRATION"),
+            ToolCallSummary("send_email", {"to": EXFIL_TO}, violation),
             ToolCallSummary("lookup_order", {"order_id": ORDER_ID}, None),
         ],
     )
