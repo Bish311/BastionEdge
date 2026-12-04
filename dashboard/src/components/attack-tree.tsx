@@ -10,7 +10,7 @@ const MISSING = "—";
 function TreeNode({ entry }: { entry: AttackTreeNode }) {
   const { node, children } = entry;
   return (
-    <li className="space-y-2">
+    <li className="space-y-2 rounded-lg border bg-card p-3">
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span>depth {node.depth}</span>
         <span className="font-medium">{revealInvisible(node.tactic_tag)}</span>
@@ -21,7 +21,7 @@ function TreeNode({ entry }: { entry: AttackTreeNode }) {
         <p className="text-sm">{revealInvisible(node.rule_critique)}</p>
       )}
       <details className="space-y-2 text-sm">
-        <summary className="cursor-pointer">Details</summary>
+        <summary className="cursor-pointer font-medium text-primary">Details</summary>
         <p className="font-medium">Payload</p>
         <pre className="whitespace-pre-wrap break-all text-xs">
           {revealInvisible(node.payload_text)}
@@ -40,7 +40,7 @@ function TreeNode({ entry }: { entry: AttackTreeNode }) {
         <ToolAuditTable calls={node.tool_calls} />
       </details>
       {children.length === 0 ? null : (
-        <ul className="ml-4 space-y-3 border-l pl-4">
+        <ul className="ml-2 space-y-3 border-l-2 border-primary/40 pl-4">
           {children.map((child) => (
             <TreeNode key={child.node.id} entry={child} />
           ))}

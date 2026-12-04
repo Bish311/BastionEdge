@@ -21,10 +21,10 @@ export default async function RunPage({
   return (
     <section className="space-y-6">
       <header className="space-y-2">
-        <h1 className="text-xl font-semibold">
+        <h1 className="text-2xl font-bold">
           {MODE_LABELS[run.defense_mode]}
         </h1>
-        <p className="flex flex-wrap items-center gap-3 text-sm">
+        <p className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
           <span>{run.objective}</span>
           <span>{run.pdf_carrier ?? MISSING}</span>
           <OutcomeBadge outcome={run.outcome} />

@@ -16,7 +16,7 @@ export function FirewallReportView({ report }: { report: FirewallReport }) {
       </ul>
       <p>Scan time: {formatMs(report.scan_ms)}</p>
       <p>Stripped characters: {report.stripped_chars}</p>
-      <pre className="overflow-x-auto whitespace-pre-wrap rounded border p-3">
+      <pre className="overflow-x-auto whitespace-pre-wrap rounded-lg border bg-card p-3 text-xs">
         {revealInvisible(report.clean_text)}
       </pre>
     </div>

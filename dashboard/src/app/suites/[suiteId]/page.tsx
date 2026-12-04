@@ -20,8 +20,8 @@ export default async function SuitePage({
   return (
     <section className="space-y-8">
       <header className="space-y-2">
-        <h1 className="text-xl font-semibold">Suite {suite.id}</h1>
-        <p className="flex flex-wrap items-center gap-3 text-sm">
+        <h1 className="text-2xl font-bold break-all">Suite {suite.id}</h1>
+        <p className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
           <Badge variant="outline">{suite.status}</Badge>
           <span>
             {formatMicroUsd(suite.total_cost_micro_usd)} of{" "}
