@@ -14,7 +14,8 @@ test("suite overview shows the measured ablation table and charts", async ({
   const suiteId = await startSuite(request);
   await waitForSuite(request, suiteId);
   await page.goto(`/suites/${suiteId}`);
-  const strict = page.getByRole("row", { name: /strict_quarantine/ });
+  const ablation = page.getByRole("table").first();
+  const strict = ablation.getByRole("row", { name: /strict_quarantine/ });
   await expect(strict.getByRole("cell").nth(ASR_COLUMN)).toHaveText("0%");
   await expect(strict).toContainText("100% of Blank/Split-View PDFs");
   await expect(
@@ -55,4 +56,20 @@ test("chart axis labels do not overlap and bars carry value labels", async ({
     previousRight = (box?.x ?? 0) + (box?.width ?? 0);
   }
   await expect(tick.nth(MODE_COUNT - 1)).toHaveText(/quarantine0%$/);
+});
+
+const SUITE_RUNS = 28;
+const LIVE_TIMEOUT_MS = 60_000;
+
+test("suite page fills in runs live without a manual reload", async ({
+  page,
+  request,
+}) => {
+  const suiteId = await startSuite(request);
+  await page.goto(`/suites/${suiteId}`);
+  const runs = page.getByRole("region", { name: "Suite runs" });
+  await expect(
+    page.getByText(`${SUITE_RUNS} of ${SUITE_RUNS} runs done`),
+  ).toBeVisible({ timeout: LIVE_TIMEOUT_MS });
+  await expect(runs.getByRole("row")).toHaveCount(SUITE_RUNS + 1);
 });
