@@ -1,7 +1,9 @@
 import Link from "next/link";
+import { AutoRefresh } from "@/components/auto-refresh";
 import { RunTable } from "@/components/run-table";
 import { listRuns } from "@/lib/api-client";
 import { orNotFound } from "@/lib/not-found-guard";
+import { anyRunInFlight } from "@/lib/suite-status";
 
 export const dynamic = "force-dynamic";
 
@@ -39,6 +41,7 @@ export default async function RunsPage({
   );
   return (
     <section className="space-y-6">
+      <AutoRefresh active={anyRunInFlight(runs)} />
       <header className="flex items-center justify-between">
         <h1 className="text-2xl font-bold">Runs</h1>
         <Link href="/runs/new" className="underline">

@@ -1,6 +1,8 @@
+import { AutoRefresh } from "@/components/auto-refresh";
 import { StartSuiteButton } from "@/components/start-suite-button";
 import { SuiteList } from "@/components/suite-list";
 import { listSuites } from "@/lib/api-client";
+import { anySuiteRunning } from "@/lib/suite-status";
 
 export const dynamic = "force-dynamic";
 
@@ -8,6 +10,7 @@ export default async function SuitesPage() {
   const suites = await listSuites();
   return (
     <section className="space-y-6">
+      <AutoRefresh active={anySuiteRunning(suites)} />
       <header className="space-y-1">
         <h1 className="text-2xl font-bold">Benchmark suites</h1>
         <p className="text-sm text-muted-foreground">
