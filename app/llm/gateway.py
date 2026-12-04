@@ -33,6 +33,12 @@ def build_chat_model(role: Role, settings: Settings) -> BaseChatModel:
         extra_body["provider"] = {"require_parameters": True}
     else:
         extra_body["reasoning"] = {"effort": settings.reasoning_effort}
+    if role is Role.attacker and settings.attacker_providers:
+        extra_body["provider"] = {
+            "order": settings.attacker_providers,
+            "allow_fallbacks": False,
+            "require_parameters": True,
+        }
     return ChatOpenAI(
         model=model_name(role, settings),
         base_url=settings.openrouter_base_url,

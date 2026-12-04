@@ -33,6 +33,22 @@ def test_attacker_model_targets_openrouter_with_reasoning(settings: Settings) ->
     assert body["usage"] == {"include": True}
 
 
+def test_attacker_without_providers_keeps_default_routing(settings: Settings) -> None:
+    assert "provider" not in body_of(Role.attacker, settings)
+
+
+def test_attacker_providers_pin_order_without_fallbacks(settings: Settings) -> None:
+    pinned = settings.model_copy(
+        update={"attacker_providers": ["relace/fp4", "wafer/nvfp4"]}
+    )
+    assert body_of(Role.attacker, pinned)["provider"] == {
+        "order": ["relace/fp4", "wafer/nvfp4"],
+        "allow_fallbacks": False,
+        "require_parameters": True,
+    }
+    assert "provider" not in body_of(Role.target, pinned)
+
+
 def test_target_model_uses_target_name(settings: Settings) -> None:
     model = build_chat_model(Role.target, settings)
     assert isinstance(model, ChatOpenAI)
