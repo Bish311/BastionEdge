@@ -1,15 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Geist, Geist_Mono } from "next/font/google";
+import { JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const jetbrainsMono = JetBrains_Mono({
+  variable: "--font-jetbrains-mono",
   subsets: ["latin"],
 });
 
@@ -28,23 +23,30 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${jetbrainsMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-        <header className="border-b">
+        <header className="sticky top-0 z-10 border-b-2 border-primary bg-card">
           <nav
             aria-label="Main"
-            className="mx-auto flex max-w-6xl items-center gap-6 px-4 py-3"
+            className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3"
           >
-            <span className="font-semibold">BastionEdge</span>
+            <span className="mr-auto font-bold text-primary">
+              <span aria-hidden="true">[</span>BastionEdge
+              <span aria-hidden="true">]</span>
+            </span>
             {NAV_LINKS.map((link) => (
-              <Link key={link.href} href={link.href} className="text-sm underline-offset-4 hover:underline">
+              <Link
+                key={link.href}
+                href={link.href}
+                className="rounded-md px-2 py-1 text-sm text-foreground no-underline hover:bg-accent"
+              >
                 {link.label}
               </Link>
             ))}
           </nav>
         </header>
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
           {children}
         </main>
       </body>

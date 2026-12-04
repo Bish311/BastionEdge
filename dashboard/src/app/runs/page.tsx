@@ -40,7 +40,7 @@ export default async function RunsPage({
   return (
     <section className="space-y-6">
       <header className="flex items-center justify-between">
-        <h1 className="text-xl font-semibold">Runs</h1>
+        <h1 className="text-2xl font-bold">Runs</h1>
         <Link href="/runs/new" className="underline">
           New run
         </Link>

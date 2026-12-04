@@ -20,7 +20,7 @@ const WORD_SEPARATOR = "_";
 const AXIS_HEIGHT = 60;
 const LINE_HEIGHT = "1.2em";
 const TICK_OFFSET = 4;
-const TICK = { fill: "var(--muted-foreground)", fontSize: 12 };
+const TICK = { fill: "var(--muted-foreground)", fontSize: 11 };
 
 type Size = { width: number; height: number };
 type Row = { tick: string; value: number | null; shown: string };

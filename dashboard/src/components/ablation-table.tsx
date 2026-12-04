@@ -13,7 +13,7 @@ import { MODE_LABELS } from "@/lib/mode-labels";
 export function AblationTable({ metrics }: { metrics: ModeMetricsView[] }) {
   return (
     <Table>
-      <TableHeader>
+      <TableHeader className="[&_th]:h-auto [&_th]:py-2 [&_th]:whitespace-normal">
         <TableRow>
           <TableHead>Defense Architecture</TableHead>
           <TableHead>Layer-0 PDF/Unicode Firewall</TableHead>

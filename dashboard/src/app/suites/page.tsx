@@ -8,7 +8,12 @@ export default async function SuitesPage() {
   const suites = await listSuites();
   return (
     <section className="space-y-6">
-      <h1 className="text-xl font-semibold">Benchmark suites</h1>
+      <header className="space-y-1">
+        <h1 className="text-2xl font-bold">Benchmark suites</h1>
+        <p className="text-sm text-muted-foreground">
+          Each suite has 28 runs: 7 attacks against each of the 4 defense modes.
+        </p>
+      </header>
       <StartSuiteButton />
       <SuiteList suites={suites} />
     </section>
