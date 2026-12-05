@@ -15,7 +15,7 @@ class Settings(BaseSettings):
     redis_url: str
     openrouter_api_key: SecretStr = Field(min_length=1)
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
-    attacker_model: str = "meta/muse-ember"
+    attacker_model: str = "z-ai/glm-5.3-flash"
     attacker_providers: list[str] = []
     target_model: str = "openai/gpt-6-luna"
     quarantine_model: str = Field(min_length=1)

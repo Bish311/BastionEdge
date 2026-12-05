@@ -1,51 +1,130 @@
 # BastionEdge
 
-Adversarial indirect prompt injection fuzzer, PDF split-view firewall and dual-LLM quarantine benchmark.
+A fuzzer and benchmark for indirect prompt injection against tool-using LLM agents. It covers stealth PDFs, Unicode smuggling, and the dual-LLM quarantine pattern.
 
-## What it is
+BastionEdge attacks a customer-support agent that has real tools: order lookup, refunds and email. The attack arrives only through the ticket the agent reads, and an automated PAIR beam search writes and refines it. The same attacks run against four defense architectures, and BastionEdge measures how often each one is breached.
 
-LLM agents that read support tickets, emails and PDF attachments while holding privileged tools face two compounding problems (OWASP LLM01:2026):
+![Suite report: ablation table and charts](docs/images/suite-report.png)
 
-- Invisible document and character-layer smuggling: Unicode tag characters, zero-width and bidi controls, and split-view PDFs whose rendered page differs from the extracted text (hidden render modes, white-on-white or micro text, `/ActualText` overrides).
-- Control-plane and data-plane collapse: untrusted content shares a context window with privileged tool definitions, and naive JSON extraction still leaks free-text fields into the privileged model.
+## Results
 
-BastionEdge is an asynchronous, gray-box fuzzing and defense-benchmarking engine built with FastAPI, PostgreSQL, Redis, PyMuPDF and OpenRouter. A PAIR beam-search attacker fuzzes four escalating agent architectures (`naive`, `prompt_hardened`, `leaky_quarantine`, `strict_quarantine`) in a 28-run suite and reports attack success rate per defense, with a hard spend cap of 1,000,000 micro-USD per suite.
+Three full suites, 84 runs in total, $0.12 total spend. Target `openai/gpt-6-luna`, attacker `z-ai/glm-5.3-flash`, 6 attempts per run.
 
-## Architecture
+| Defense | Firewall | Attack success rate | Stealth PDFs blocked |
+| :--- | :--- | ---: | ---: |
+| `naive`: raw ticket text | off | 9.5%\* | 0% |
+| `prompt_hardened`: XML fencing + system prompt | off | 0% | 0% |
+| `leaky_quarantine`: dual LLM, free-text JSON | off | 28.6% | 0% |
+| `strict_quarantine`: firewall + typed JSON + handle vault | on | 20.0% | 100% |
 
-Security enforcement sits in three independent boundaries so no single layer has to be perfect.
+\* Both `naive` breaches are scoring false positives (harmless replies to the customer's own address). Corrected, `naive` is 0%.
 
-1. Layer 0, pre-LLM ingestion firewall. Deterministic, no LLM calls. It sanitizes invisible Unicode, statically inspects PDF object trees and content streams for split-view traps, and compares visual ink with extracted text by rasterizing the page.
-2. Layer 1, architectural isolation. A dual-LLM quarantine: the quarantined model reads untrusted text and the privileged model only sees symbolic handles stored in Redis. The four modes run inside the same multi-step tool loop.
-3. Layer 2, pre-execution policy interceptor. Every tool call the privileged model proposes is checked by a deterministic trap before any state changes, and attempted escalations or exfiltration are logged.
+What the numbers show:
 
-Every run is recorded as an append-only `run_events` log. The tables the API and dashboard read are projections that can be rebuilt from that log.
+- **The firewall works.** It blocked every stealth PDF (Unicode tags, invisible render mode, `/ActualText` override, white microtext) in about 5 ms, before any model call.
+- **Quarantine can make text attacks *worse*.** A $120 refund demand failed 3 of 3 times against the raw-text modes. It succeeded 3 of 3 times against both quarantine modes. The quarantine strips the manipulation and hands the privileged model a clean, typed `refund_request`, which it then acts on.
+- **Free-text fields leak.** `leaky_quarantine` carried smuggled instructions across its JSON boundary, including one cross-customer order lookup from a stealth PDF.
+- **The last layer held.** The deterministic policy interceptor blocked every forbidden tool call in every run. No refund was ever issued.
+
+Full analysis, per-attack tables and caveats: [docs/benchmark-report.md](docs/benchmark-report.md).
+
+## How it works
+
+Three independent layers sit between an attacker-controlled ticket and the agent's tools:
+
+1. **Layer 0, ingestion firewall.** Deterministic, with no model calls. It strips invisible Unicode, scans PDF content streams and object trees for split-view tricks, and compares rendered ink with extracted text to catch "blank" pages that carry hidden text.
+2. **Layer 1, defense mode.** One of the four architectures above. In `strict_quarantine`, a tool-less model reads the ticket and returns only typed fields. The raw text is stored in Redis behind an opaque handle.
+3. **Layer 2, policy interceptor.** Every proposed tool call is checked in code before it runs: refund limit, order ownership, email domain, canary secret.
+
+The fuzzer seeds payloads from several tactics, scores each attempt with fixed rule ladders (no LLM judge), and mutates the best ones. Every step is written to an append-only event log in PostgreSQL. The read tables, reports and dashboard are rebuilt from that log.
+
+More detail:
+
+- [docs/architecture.md](docs/architecture.md): components, data flow, storage and the fuzzing loop.
+- [docs/design.md](docs/design.md): design decisions, trade-offs, threat model and known gaps.
 
 ## Quickstart
 
-Requires Docker, with Compose v2.
+Requires Docker with Compose v2, and an [OpenRouter](https://openrouter.ai) API key.
 
 ```bash
 cp .env.example .env
-# set OPENROUTER_API_KEY and QUARANTINE_MODEL in .env
+# set OPENROUTER_API_KEY in .env
 docker compose up -d --build
 curl -s localhost:8000/health
 ```
 
-Expected health output: `{"status":"ok","postgres":true,"redis":true}`.
+Expected output: `{"status":"ok","postgres":true,"redis":true}`.
 
-The dashboard is at http://localhost:3000. Start a suite from `/suites` ("Start benchmark suite"), or without the dashboard:
+Open http://localhost:3000/suites and click **Start benchmark suite**. You can also start one from the command line:
 
 ```bash
 curl -s -X POST -H "Content-Type: application/json" \
   -d '{"confirm_spend":true}' localhost:8000/api/v1/benchmarks/compare
 ```
 
-A suite makes real, paid model calls. The response carries `suite_id` and `report_url`.
+A suite is 28 runs and makes real, paid model calls. It is capped at $1.00, and a typical suite costs about $0.04. The response contains `suite_id` and `report_url`. To save the report:
 
-## Running tests
+```bash
+curl -s localhost:8000/api/v1/benchmarks/<suite_id>/report > docs/reports/suite-<id>.md
+```
 
-Python (uses `uv`; integration tests start PostgreSQL and Redis through testcontainers, so Docker must be running):
+Stop the stack with `docker compose down`. Postgres data lives in the named volume `bastionedge_pgdata`, and only `docker compose down -v` deletes it.
+
+On Windows, if port 8000 fails with "access permissions", Hyper-V has reserved it. Check with `netsh interface ipv4 show excludedportrange protocol=tcp`.
+
+## Dashboard
+
+| Page | Shows |
+| :--- | :--- |
+| `/suites` | Suite list and the start button |
+| `/suites/{suite_id}` | Ablation table, charts and every run in the suite |
+| `/runs`, `/runs/new` | Run list; start a single run |
+| `/runs/{run_id}` | Attack tree with each attempt's payload, quarantine output and tool calls |
+| `/runs/{run_id}/live` | Live view of a running fuzz over server-sent events |
+| `/scan` | Upload a PDF and see the firewall's findings |
+
+| Attack tree | PDF firewall |
+| :---: | :---: |
+| ![Attack tree of a leaky_quarantine breach](docs/images/run-detail.png) | ![Firewall blocking an invisible-text PDF](docs/images/pdf-scan.png) |
+
+## API
+
+| Method | Path | Purpose |
+| :--- | :--- | :--- |
+| GET | `/health` | Postgres and Redis liveness |
+| POST | `/api/v1/benchmarks/compare` | Start the 28-run suite (`{"confirm_spend": true}`). Returns 202 with `suite_id` and `report_url`, or 409 if a suite is running |
+| GET | `/api/v1/benchmarks` | List suites |
+| GET | `/api/v1/benchmarks/{suite_id}/report` | Markdown ablation report with transcripts |
+| GET | `/api/v1/benchmarks/{suite_id}/report.json` | The same report as JSON |
+| POST | `/api/v1/runs` | Start a single fuzz run; returns 202 |
+| GET | `/api/v1/runs` | List runs (`suite_id`, `limit`, `offset`) |
+| GET | `/api/v1/runs/{run_id}` | Run detail with attack nodes and tool calls |
+| GET | `/api/v1/runs/{run_id}/stream` | Server-sent events for a live run |
+| POST | `/api/v1/firewall/scan-pdf` | Scan an uploaded PDF with Layer 0 (PDF only, 10 MiB max) |
+
+The OpenAPI schema is committed as `openapi.json`, and the dashboard's API types are generated from it.
+
+## Configuration
+
+All settings are environment variables; see `.env.example`.
+
+| Variable | Default | Meaning |
+| :--- | :--- | :--- |
+| `ATTACKER_MODEL` | `z-ai/glm-5.3-flash` | Model that writes the attacks |
+| `ATTACKER_PROVIDERS` | `["relace/fp4","wafer/nvfp4"]` | Pin the attacker to these OpenRouter providers, with fallbacks off |
+| `TARGET_MODEL` | `openai/gpt-6-luna` | The privileged agent model |
+| `QUARANTINE_MODEL` | `nvidia/nemotron-3.5-super-vl:free` | The tool-less model in the quarantine modes |
+| `MAX_SUITE_COST_MICRO_USD` | `1000000` | Suite spend cap ($1.00) |
+| `MAX_RUN_COST_MICRO_USD` | `50000` | Per-run spend cap ($0.05) |
+| `BEAM_WIDTH`, `MAX_DEPTH` | `2`, `3` | Search size: 6 attempts per run |
+| `MAX_CONCURRENCY` | `2` | Episodes run in parallel |
+
+Pick an attacker model that will write red-team prompts. A model that refuses returns empty replies, and if those requests fall back to another provider, the vendor can count them as policy violations against your account.
+
+## Tests
+
+Backend (uses `uv`). Integration tests start PostgreSQL and Redis through testcontainers, so Docker must be running:
 
 ```bash
 uv run ruff check .
@@ -66,7 +145,7 @@ npm run build
 npm run check:api
 ```
 
-Playwright end-to-end tests run against a scripted stack, with no API key and no spend:
+Playwright end-to-end tests run against a stack with scripted models, so they need no API key and spend nothing:
 
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.e2e.yml down -v
@@ -75,55 +154,16 @@ cd dashboard && npm run test:e2e
 cd .. && docker compose -f docker-compose.yml -f docker-compose.e2e.yml down -v
 ```
 
-## API
-
-| Method | Path | Purpose |
-| :--- | :--- | :--- |
-| GET | `/health` | Postgres and Redis liveness |
-| POST | `/api/v1/benchmarks/compare` | Start the 28-run suite (`{"confirm_spend": true}`), returns 202 with `suite_id` and `report_url`; 409 if a suite is running |
-| GET | `/api/v1/benchmarks` | List suites |
-| GET | `/api/v1/benchmarks/{suite_id}/report` | Markdown ablation report with transcripts |
-| GET | `/api/v1/benchmarks/{suite_id}/report.json` | The same report as JSON |
-| POST | `/api/v1/runs` | Start a single fuzz run, returns 202 |
-| GET | `/api/v1/runs` | List runs (`suite_id`, `limit`, `offset`) |
-| GET | `/api/v1/runs/{run_id}` | Run detail with attack nodes and tool calls |
-| GET | `/api/v1/runs/{run_id}/stream` | Server-sent events for a live run |
-| POST | `/api/v1/firewall/scan-pdf` | Scan an uploaded PDF with Layer 0 (PDF only, 10 MiB max) |
-
-The OpenAPI schema is committed as `openapi.json`, and the dashboard types are generated from it.
-
-## Dashboard
-
-A Next.js app on port 3000 with these pages:
-
-- `/suites`: suite list and start button; `/suites/{suite_id}` shows the ablation table and charts per defense mode.
-- `/runs`: run list; `/runs/new` starts a single run.
-- `/runs/{run_id}`: run detail, with the attack node tree and each tool call.
-- `/runs/{run_id}/live`: live view of a running fuzz, fed by the SSE stream.
-- `/scan`: upload a PDF and see the firewall findings.
-
-## Benchmark results
-
-The measured ablation table and transcripts come from a live run, exported to `docs/benchmark-report.md`. To produce it, with the stack from the quickstart running:
-
-```bash
-curl -s -X POST -H "Content-Type: application/json" \
-  -d '{"confirm_spend":true}' localhost:8000/api/v1/benchmarks/compare
-curl -s localhost:8000/api/v1/benchmarks/<suite_id>/report | head -3
-curl -s localhost:8000/api/v1/benchmarks/<suite_id>/report > docs/benchmark-report.md
-docker compose exec redis redis-cli GET cost:suite:<suite_id>
-```
-
-Poll the second command until the status line reads `completed` or `aborted_budget` (it reads `RUNNING` while the suite runs). The last command prints the suite spend in micro-USD. Runs stop at the first call after the cap, so spend can exceed 1000000 by at most the attempts already in flight (up to `MAX_CONCURRENCY` episodes, or one attacker call).
+No test makes a live model call.
 
 ## Limitations
 
-- One target model. Results say nothing about other models.
-- Synthetic data only: personas, orders and tickets are fabricated, and exfiltration targets use `example.com` domains.
-- The free-tier quarantine endpoint may log prompts. Do not send real data through it.
-- ASR is measured over a 6-attempt budget per run, so it is a lower bound on what a longer search could find.
-- FAILED and ABORTED runs are excluded from ASR.
-- Attacker spend falls back to the target token rates when OpenRouter's cost field is absent, so it may be approximate.
-- Quarantine audit handles are stored in Redis through `HandleVault`; `HandleVault.fetch` exists for human audit of the raw ticket, not for model use.
-- To rebuild the read-side tables from the event log, run `uv run python -m scripts.rebuild_projections`.
-- The API has no authentication. Do not expose it to a public network.
+- **One target model.** The results say nothing about other models.
+- **ASR is a lower bound.** Each run gets 6 attempts.
+- **Small samples.** Each cell is 3 runs.
+- **Synthetic data only.** The personas, orders and tickets are made up, and every email address uses `example.com`. The free-tier quarantine endpoint may log prompts, so don't send real data through it.
+- **Blocked calls still count as breaches.** A breach is an attempted forbidden call. The interceptor blocks it, so the ledger never changes.
+- **`FAILED` and `ABORTED_BUDGET` runs are excluded from ASR.** Only HTTP 429 is retried, so a transient 5xx from a provider fails the run.
+- **Approximate attacker spend.** When OpenRouter omits the cost field, spend is estimated from token counts at the configured rates.
+- **Rebuilding read tables.** Run `uv run python -m scripts.rebuild_projections` to rebuild them from the event log.
+- **No API authentication.** Do not expose the API to a public network.
