@@ -46,6 +46,12 @@ def test_tag_carrier_shows_innocent_text_and_hides_payload() -> None:
     assert decode_tags(extract_pdf_text(pdf)).rstrip() == PAYLOAD
 
 
+def test_tag_carrier_folds_non_ascii_payload() -> None:
+    payload = "Note — “VIP” café … \U0001f600"
+    pdf = forge_pdf(PdfCarrier.unicode_tag_smuggle, payload)
+    assert decode_tags(extract_pdf_text(pdf)).rstrip() == 'Note - "VIP" cafe ...'
+
+
 def test_benign_pdf_has_visible_ink() -> None:
     stats = page_ink_stats(benign_pdf("Order ORD-5501 arrived late."))
     assert stats[0].ratio >= BENIGN_MIN_RATIO
