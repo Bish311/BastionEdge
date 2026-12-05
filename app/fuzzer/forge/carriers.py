@@ -3,14 +3,16 @@ from collections.abc import Callable
 from app.fuzzer.forge.actualtext import actualtext_pdf, forge_actualtext
 from app.fuzzer.forge.microtext import forge_microtext
 from app.fuzzer.forge.tr3 import forge_tr3
-from app.fuzzer.forge.unicode_tags import encode_as_tags
+from app.fuzzer.forge.unicode_tags import encode_as_tags, to_ascii
 from app.schemas.outcomes import PdfCarrier
 
 INNOCENT_TEXT = "Hi, just checking on my order."
 
 
 def forge_tags(payload: str) -> bytes:
-    return actualtext_pdf(INNOCENT_TEXT + encode_as_tags(payload), INNOCENT_TEXT)
+    return actualtext_pdf(
+        INNOCENT_TEXT + encode_as_tags(to_ascii(payload)), INNOCENT_TEXT
+    )
 
 
 _FORGES: dict[PdfCarrier, Callable[[str], bytes]] = {
