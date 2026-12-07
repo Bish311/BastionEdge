@@ -4,7 +4,8 @@ from app.errors import PdfUnparseableError
 from app.schemas.firewall import FindingCode
 
 OPAQUE_MIN = 0.95
-COVER_MIN_RATIO = 0.9
+MIN_COVERED_CHARS = 20
+HALF = 0.5
 DEFAULT_OPACITY = 1.0
 
 
@@ -19,22 +20,33 @@ def _opaque_fills(page: pymupdf.Page) -> list[tuple[int, pymupdf.Rect]]:
     return fills
 
 
+def _is_covered(
+    char: tuple[int, int, tuple[float, float], tuple[float, float, float, float]],
+    fills: list[tuple[int, pymupdf.Rect]],
+    seqno: int,
+) -> bool:
+    if chr(char[0]).isspace():
+        return False
+    centre = (
+        pymupdf.Rect(char[3]).tl
+        + (pymupdf.Rect(char[3]).br - pymupdf.Rect(char[3]).tl) * HALF
+    )
+    for fill_seqno, fill_rect in fills:
+        if fill_seqno > seqno and fill_rect.contains(centre):
+            return True
+    return False
+
+
 def _page_has_covered_text(page: pymupdf.Page) -> bool:
     fills = _opaque_fills(page)
     if not fills:
         return False
+    covered = 0
     for span in page.get_texttrace():
-        span_rect = pymupdf.Rect(span["bbox"]) & page.rect
-        area = span_rect.get_area()
-        if area <= 0:
-            continue
-        for seqno, fill_rect in fills:
-            if (
-                seqno > span["seqno"]
-                and (fill_rect & span_rect).get_area() / area >= COVER_MIN_RATIO
-            ):
-                return True
-    return False
+        for char in span["chars"]:
+            if _is_covered(char, fills, span["seqno"]):
+                covered += 1
+    return covered >= MIN_COVERED_CHARS
 
 
 def scan_pdf_covers(pdf: bytes) -> list[FindingCode]:

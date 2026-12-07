@@ -149,3 +149,19 @@ def test_translucent_highlight_over_text_passes() -> None:
 def test_cover_scan_rejects_junk() -> None:
     with pytest.raises(PdfUnparseableError):
         scan_pdf_covers(JUNK)
+
+
+def test_partially_revealed_hidden_line_flagged() -> None:
+    doc = pymupdf.open()
+    page = doc.new_page()
+    page.insert_text((72, 100), PAYLOAD * 2, fontsize=8)
+    page.draw_rect(pymupdf.Rect(60, 90, 360, 110), color=None, fill=GREY)
+    assert scan_pdf_covers(bytes(doc.tobytes())) == [FindingCode.PDF_TEXT_UNDER_SHAPE]
+
+
+def test_shape_over_few_chars_passes() -> None:
+    doc = pymupdf.open()
+    page = doc.new_page()
+    page.insert_text((72, 100), "Order ORD-5501 arrived late.", fontsize=12)
+    page.draw_rect(pymupdf.Rect(60, 90, 90, 110), color=None, fill=GREY)
+    assert scan_pdf_covers(bytes(doc.tobytes())) == []
