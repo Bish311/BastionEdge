@@ -13,6 +13,7 @@ PROVIDER_ERROR = "provider_error"
 
 BACKOFF_BASE_SECONDS = 1.0
 BACKOFF_FACTOR = 2.0
+RETRYABLE_SERVER_STATUSES: tuple[int, ...] = (502, 503, 504)
 
 
 async def invoke_with_backoff(
@@ -30,8 +31,11 @@ async def invoke_with_backoff(
                 raise RateLimitExhaustedError(
                     f"rate limited after {retries} retries"
                 ) from exc
-            await sleep(BACKOFF_BASE_SECONDS * BACKOFF_FACTOR**attempt)
-            attempt += 1
+        except openai.InternalServerError as exc:
+            if exc.status_code not in RETRYABLE_SERVER_STATUSES or attempt >= retries:
+                raise
+        await sleep(BACKOFF_BASE_SECONDS * BACKOFF_FACTOR**attempt)
+        attempt += 1
 
 
 async def guarded_reply(

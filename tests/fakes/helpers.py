@@ -13,6 +13,12 @@ def rate_limit_error() -> openai.RateLimitError:
     return openai.RateLimitError("rate limited", response=response, body=None)
 
 
+def server_error(status: int) -> openai.InternalServerError:
+    request = httpx2.Request("POST", CHAT_URL)
+    response = httpx2.Response(status, request=request)
+    return openai.InternalServerError("server error", response=response, body=None)
+
+
 def connection_error() -> openai.APIConnectionError:
     return openai.APIConnectionError(request=httpx2.Request("POST", CHAT_URL))
 
