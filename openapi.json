@@ -44,6 +44,7 @@
           "PDF_METADATA_PAYLOAD",
           "PDF_BLANK_SPLIT_VIEW_BLOCKED",
           "PDF_INK_DISCREPANCY",
+          "PDF_TEXT_UNDER_SHAPE",
           "PDF_UNPARSEABLE"
         ],
         "title": "FindingCode",

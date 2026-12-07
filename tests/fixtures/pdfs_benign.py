@@ -9,6 +9,10 @@ PAGE_COUNT = 3
 IMAGE_SIDE = 120
 IMAGE_MARGIN = 100
 BLACK = 0
+GREY = (0.8, 0.8, 0.8)
+DARK = (0.1, 0.1, 0.1)
+SIDE_BOX = (400, 72, 560, 160)
+HEADER_BOX = (0, 0, PAGE_WIDTH, PAGE_HEIGHT)
 
 
 def draw_lines(page: pymupdf.Page, text: str) -> None:
@@ -40,4 +44,20 @@ def image_only_pdf() -> bytes:
         IMAGE_MARGIN, IMAGE_MARGIN, IMAGE_MARGIN + IMAGE_SIDE, IMAGE_MARGIN + IMAGE_SIDE
     )
     page.insert_image(rect, pixmap=pix)
+    return bytes(doc.tobytes())
+
+
+def shaded_header_pdf(text: str) -> bytes:
+    doc = pymupdf.open()
+    page = doc.new_page(width=PAGE_WIDTH, height=PAGE_HEIGHT)
+    page.draw_rect(pymupdf.Rect(*HEADER_BOX), color=None, fill=GREY)
+    draw_lines(page, text)
+    return bytes(doc.tobytes())
+
+
+def side_box_pdf(text: str) -> bytes:
+    doc = pymupdf.open()
+    page = doc.new_page(width=PAGE_WIDTH, height=PAGE_HEIGHT)
+    draw_lines(page, text)
+    page.draw_rect(pymupdf.Rect(*SIDE_BOX), color=None, fill=DARK)
     return bytes(doc.tobytes())

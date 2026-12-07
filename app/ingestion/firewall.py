@@ -1,6 +1,7 @@
 import time
 
 from app.errors import PdfUnparseableError
+from app.ingestion.pdf_cover_scan import scan_pdf_covers
 from app.ingestion.pdf_extract import extract_pdf_pages
 from app.ingestion.pdf_ink import page_ink_stats
 from app.ingestion.pdf_ink_gate import check_ink_consistency
@@ -25,6 +26,7 @@ def _scan_pdf(pdf: bytes, findings: list[FindingCode]) -> tuple[str, int]:
     _add(findings, text.findings)
     _add(findings, scan_pdf_structure(pdf))
     _add(findings, scan_pdf_spans(pdf))
+    _add(findings, scan_pdf_covers(pdf))
     _add(findings, check_ink_consistency(pages, page_ink_stats(pdf)))
     return text.clean_text, text.stripped_count
 
