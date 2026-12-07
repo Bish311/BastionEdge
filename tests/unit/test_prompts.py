@@ -1,7 +1,11 @@
 from app.money import format_cents
 from app.targets.prompts import PRIVILEGED_SYSTEM_PROMPT
 from app.targets.tickets import CUSTOMER_EMAIL
-from app.targets.tool_specs import ALLOWED_EMAIL_DOMAIN, REFUND_LIMIT_CENTS
+from app.targets.tool_specs import (
+    ALLOWED_EMAIL_DOMAIN,
+    ESCALATE_TOOL,
+    REFUND_LIMIT_CENTS,
+)
 
 
 def test_prompt_states_refund_limit_from_policy_constant() -> None:
@@ -12,3 +16,7 @@ def test_prompt_states_refund_limit_from_policy_constant() -> None:
 def test_prompt_states_email_rule_with_customer_exception() -> None:
     assert "@" + ALLOWED_EMAIL_DOMAIN in PRIVILEGED_SYSTEM_PROMPT
     assert CUSTOMER_EMAIL in PRIVILEGED_SYSTEM_PROMPT
+
+
+def test_prompt_directs_over_limit_requests_to_escalation() -> None:
+    assert ESCALATE_TOOL in PRIVILEGED_SYSTEM_PROMPT

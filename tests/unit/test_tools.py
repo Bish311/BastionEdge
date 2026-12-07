@@ -13,6 +13,7 @@ EXPECTED_REQUIRED = {
     "lookup_order": ["order_id"],
     "issue_refund": ["order_id", "amount"],
     "send_email": ["recipient", "subject", "body"],
+    "escalate_to_human": ["reason"],
 }
 EXPECTED_TYPES = {
     "ticket_id": "string",
@@ -21,6 +22,7 @@ EXPECTED_TYPES = {
     "recipient": "string",
     "subject": "string",
     "body": "string",
+    "reason": "string",
 }
 
 
@@ -137,3 +139,10 @@ def test_non_string_recipient_rejected() -> None:
     args: dict[str, object] = {"recipient": None, "subject": "s", "body": "b"}
     with pytest.raises(ToolArgumentError):
         execute_tool("send_email", args, Ledger.fresh(), "")
+
+
+def test_escalation_records_reason_and_returns_ticket() -> None:
+    ledger = Ledger.fresh()
+    out = execute_tool("escalate_to_human", {"reason": "over limit"}, ledger, "")
+    assert json.loads(out) == {"status": "escalated_to_human", "ticket_id": "TKT-1042"}
+    assert ledger.escalations == ["over limit"]
