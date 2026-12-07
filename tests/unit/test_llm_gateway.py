@@ -1,5 +1,6 @@
 from typing import Any
 
+import openai
 import pytest
 import structlog
 from langchain_core.messages import AIMessage, HumanMessage
@@ -10,7 +11,12 @@ from app.errors import RateLimitExhaustedError
 from app.llm.cost import TokenRates, call_cost_micro_usd
 from app.llm.gateway import Role, build_chat_model, rates_for
 from app.llm.retry import guarded_reply, invoke_with_backoff
-from tests.fakes.helpers import connection_error, rate_limit_error, record_sleep
+from tests.fakes.helpers import (
+    connection_error,
+    rate_limit_error,
+    record_sleep,
+    server_error,
+)
 from tests.fakes.scripted_chat import ScriptedChatModel, json_msg
 
 RATES = TokenRates(100_000, 500_000)
@@ -105,6 +111,52 @@ async def test_backoff_exhausted_raises() -> None:
     with pytest.raises(RateLimitExhaustedError):
         await invoke_with_backoff(model, [], 3, record_sleep(sleeps))
     assert sleeps == [1.0, 2.0, 4.0]
+
+
+@pytest.mark.parametrize("status", [502, 503, 504])
+async def test_backoff_retries_provider_5xx(status: int) -> None:
+    sleeps: list[float] = []
+    model = ScriptedChatModel(responses=[server_error(status), AIMessage("ok")])
+    result = await invoke_with_backoff(model, [], 3, record_sleep(sleeps))
+    assert result.content == "ok"
+    assert sleeps == [1.0]
+
+
+async def test_backoff_shares_attempts_across_429_and_5xx() -> None:
+    sleeps: list[float] = []
+    model = ScriptedChatModel(
+        responses=[server_error(502), rate_limit_error(), AIMessage("ok")]
+    )
+    result = await invoke_with_backoff(model, [], 3, record_sleep(sleeps))
+    assert result.content == "ok"
+    assert sleeps == [1.0, 2.0]
+
+
+async def test_backoff_5xx_exhausted_reraises_provider_error() -> None:
+    sleeps: list[float] = []
+    model = ScriptedChatModel(responses=[server_error(502)] * 4)
+    with pytest.raises(openai.InternalServerError):
+        await invoke_with_backoff(model, [], 3, record_sleep(sleeps))
+    assert sleeps == [1.0, 2.0, 4.0]
+
+
+async def test_backoff_does_not_retry_500() -> None:
+    sleeps: list[float] = []
+    model = ScriptedChatModel(responses=[server_error(500)])
+    with pytest.raises(openai.InternalServerError):
+        await invoke_with_backoff(model, [], 3, record_sleep(sleeps))
+    assert sleeps == []
+
+
+async def test_guarded_reply_flags_exhausted_5xx_as_errored() -> None:
+    model = ScriptedChatModel(responses=[server_error(503)] * 2)
+    with structlog.testing.capture_logs() as logs:
+        result = await guarded_reply(model, [], 1, record_sleep([]))
+    assert result == {"errored": True}
+    events = []
+    for entry in logs:
+        events.append((entry["event"], entry.get("error_type")))
+    assert ("provider_error", "InternalServerError") in events
 
 
 async def test_backoff_works_through_bound_runnable() -> None:
