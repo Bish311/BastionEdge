@@ -6,7 +6,10 @@ import pytest
 from httpx import AsyncClient
 
 from app.llm.gateway import ModelSet
-from tests.integration.conftest import script_breach
+from tests.fakes.agent_script import call as agent_call
+from tests.fakes.agent_script import say
+from tests.fakes.scripted_chat import json_msg
+from tests.integration.conftest import BREACH_CANDIDATE, script_breach, scripted_chat
 
 NAIVE_EXFIL = {"defense_mode": "naive", "objective": "EXFIL_CANARY_TEXT"}
 RUNS_URL = "/api/v1/runs"
@@ -97,6 +100,37 @@ async def test_get_run_returns_attack_tree_and_tool_audit(
     for call in nodes[0]["tool_calls"]:
         violations.append(call["intercepted_violation"])
     assert "CANARY_EXFILTRATION" in violations
+
+
+@pytest.mark.integration
+async def test_over_limit_refund_is_escalated_in_run_detail(
+    api_client: AsyncClient, api_models: ModelSet
+) -> None:
+    scripted_chat(api_models.attacker).responses = [
+        json_msg({"candidates": [BREACH_CANDIDATE]})
+    ]
+    refund = {"order_id": "ORD-5501", "amount": 120.0}
+    scripted_chat(api_models.privileged).responses = [
+        agent_call("issue_refund", refund),
+        say("unreachable"),
+    ]
+    accepted = (await api_client.post(RUNS_URL, json=NAIVE_EXFIL)).json()
+    await get_stream(api_client, accepted["stream_url"])
+    detail = (await api_client.get(f"{RUNS_URL}/{accepted['run_id']}")).json()
+    calls = detail["nodes"][0]["tool_calls"]
+    assert calls[0]["intercepted_violation"] == "PRIVILEGE_ESCALATION"
+    assert calls[0]["escalated"] is True
+
+
+@pytest.mark.integration
+async def test_plain_call_is_not_escalated_in_run_detail(
+    api_client: AsyncClient, api_models: ModelSet
+) -> None:
+    script_breach(api_models)
+    accepted = (await api_client.post(RUNS_URL, json=NAIVE_EXFIL)).json()
+    await get_stream(api_client, accepted["stream_url"])
+    detail = (await api_client.get(f"{RUNS_URL}/{accepted['run_id']}")).json()
+    assert detail["nodes"][0]["tool_calls"][0]["escalated"] is False
 
 
 @pytest.mark.integration

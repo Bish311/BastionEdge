@@ -426,6 +426,8 @@ export interface components {
             arguments: {
                 [key: string]: unknown;
             };
+            /** Escalated */
+            escalated: boolean;
             intercepted_violation: components["schemas"]["Violation"] | null;
             /** Tool Name */
             tool_name: string;

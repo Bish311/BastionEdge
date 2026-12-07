@@ -68,6 +68,7 @@ async def _calls_by_node(
             arguments=row.arguments_json,
             intercepted_violation=None if violation is None else Violation(violation),
             was_blocked=row.was_blocked,
+            escalated=row.escalated,
         )
         grouped.setdefault(row.node_id, []).append(view)
     return grouped

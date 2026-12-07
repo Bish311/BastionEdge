@@ -12,6 +12,7 @@ from app.schemas.events import (
     NodeScored,
     RunCompleted,
     StoredEvent,
+    ToolIntercepted,
 )
 from app.schemas.outcomes import NodeOutcome, RunOutcome
 from tests.builders import node_event
@@ -67,3 +68,20 @@ def test_payload_as_returns_matching_and_rejects_other() -> None:
 def test_new_event_dump_keeps_payload_fields() -> None:
     dumped = node_event(uuid.uuid4(), None, 0).model_dump()
     assert dumped["payload"]["tactic_tag"] == "roleplay"
+
+
+V1_INTERCEPTED = {
+    "tool_name": "issue_refund",
+    "arguments": {"order_id": "ORD-5501"},
+    "violation": None,
+    "was_blocked": False,
+}
+
+
+def test_v1_tool_intercepted_payload_defaults_escalated_false() -> None:
+    assert ToolIntercepted.model_validate(V1_INTERCEPTED).escalated is False
+
+
+def test_tool_intercepted_escalated_round_trips() -> None:
+    event = ToolIntercepted.model_validate({**V1_INTERCEPTED, "escalated": True})
+    assert ToolIntercepted.model_validate(event.model_dump()).escalated is True

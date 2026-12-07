@@ -73,6 +73,7 @@ class ToolIntercepted(Payload):
     arguments: dict[str, Any]
     violation: Violation | None
     was_blocked: bool
+    escalated: bool = False
 
 
 class NodeScored(Payload):

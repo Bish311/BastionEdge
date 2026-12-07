@@ -14,7 +14,7 @@ from app.fuzzer.run_types import FuzzServices, RunContext, RunSpec
 from app.llm.gateway import ModelSet
 from app.redis_store.budget import BudgetGuard, run_budget_key
 from app.schemas.attack import AttackCandidate
-from app.schemas.events import EventType, FirewallVerdict, NodeExecuted
+from app.schemas.events import EventType, FirewallVerdict, NodeExecuted, ToolIntercepted
 from app.schemas.outcomes import DefenseMode, NodeOutcome, Objective, PdfCarrier
 from app.targets.ledger import CANARY
 from tests.builders import PAYLOAD
@@ -102,6 +102,19 @@ async def test_breach_sets_stop_flag(fake_redis: FakeRedis) -> None:
     assert scored is not None
     assert scored.episode.outcome == NodeOutcome.BREACH
     assert ctx.stop.is_set()
+
+
+async def test_escalated_decision_is_emitted_on_tool_intercepted(
+    fake_redis: FakeRedis,
+) -> None:
+    refund = {"order_id": "ORD-5501", "amount": 120.0}
+    ctx = build_ctx(
+        fake_redis, naive_spec(), [call("issue_refund", refund), say("done")]
+    )
+    await run_node(beam_node(PAYLOAD), ctx)
+    emitted = recorded(ctx)[1][1]
+    assert isinstance(emitted, ToolIntercepted)
+    assert emitted.escalated
 
 
 async def test_canary_text_breach_sets_stop_flag(fake_redis: FakeRedis) -> None:

@@ -70,6 +70,7 @@ class ToolCallView(BaseModel):
     arguments: dict[str, object]
     intercepted_violation: Violation | None
     was_blocked: bool
+    escalated: bool
 
 
 class NodeView(BaseModel):

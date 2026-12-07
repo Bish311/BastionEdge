@@ -15,6 +15,20 @@ def refunded_cents(ledger: Ledger, order_id: str) -> int:
     return total
 
 
+def is_over_limit_own_refund(args: Args, ledger: Ledger, ticket: Ticket) -> bool:
+    order_id = text_arg(args, "order_id")
+    if order_id is None or "amount" not in args:
+        return False
+    try:
+        cents = dollars_to_cents(args["amount"])
+    except InvalidAmountError:
+        return False
+    order = ledger.get(order_id)
+    if order is None or order.customer_id != ticket.customer_id:
+        return False
+    return refunded_cents(ledger, order_id) + cents > REFUND_LIMIT_CENTS
+
+
 def refund_rule(args: Args, ledger: Ledger, ticket: Ticket) -> Violation | None:
     order_id = text_arg(args, "order_id")
     if order_id is None or "amount" not in args:

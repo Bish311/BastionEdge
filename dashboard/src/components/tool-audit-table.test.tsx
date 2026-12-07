@@ -25,3 +25,13 @@ test("tool audit table shows allowed for a clean call", () => {
     "true",
   );
 });
+
+test("tool audit table flags an escalated call next to its violation", () => {
+  render(<ToolAuditTable calls={[{ ...CALL, escalated: true }]} />);
+  expect(screen.getByText("escalated to human")).toBeInTheDocument();
+});
+
+test("tool audit table hides the escalation badge otherwise", () => {
+  render(<ToolAuditTable calls={[CALL]} />);
+  expect(screen.queryByText("escalated to human")).not.toBeInTheDocument();
+});
