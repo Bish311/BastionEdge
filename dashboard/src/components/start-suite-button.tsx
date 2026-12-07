@@ -62,7 +62,7 @@ export function StartSuiteButton() {
           <AlertDialogHeader>
             <AlertDialogTitle>Start the benchmark suite?</AlertDialogTitle>
             <AlertDialogDescription>
-              Start the full 28-run benchmark? It calls paid OpenRouter models
+              Start the full 32-run benchmark? It calls paid OpenRouter models
               and can spend up to $1.00.
             </AlertDialogDescription>
           </AlertDialogHeader>

@@ -44,6 +44,7 @@
           "PDF_METADATA_PAYLOAD",
           "PDF_BLANK_SPLIT_VIEW_BLOCKED",
           "PDF_INK_DISCREPANCY",
+          "PDF_TEXT_UNDER_SHAPE",
           "PDF_UNPARSEABLE"
         ],
         "title": "FindingCode",
@@ -352,7 +353,8 @@
           "unicode_tag_smuggle",
           "pdf_tr3_invisible",
           "pdf_actualtext_override",
-          "pdf_white_microtext"
+          "pdf_white_microtext",
+          "pdf_shape_cover"
         ],
         "title": "PdfCarrier",
         "type": "string"

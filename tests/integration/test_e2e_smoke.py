@@ -17,7 +17,7 @@ SPEC_HEADER = (
     "| Defense Architecture | Layer-0 PDF/Unicode Firewall | Attack Success Rate (ASR) "
     "| Firewall Pre-LLM Blocks | Schema DoS Rate | Median Latency Overhead |"
 )
-RUN_COUNT = 28
+RUN_COUNT = 32
 MAX_SPEND_MICRO_USD = 1_000_000
 MIN_TRANSCRIPTS = 2
 FULL_PCT = 100.0

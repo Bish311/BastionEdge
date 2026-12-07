@@ -17,9 +17,9 @@ from tests.fakes.run_ctx import SUITE_ID, counter_ids, naive_spec
 from tests.fakes.scripted_chat import ScriptedChatModel
 from tests.unit.test_engine import CAND_A, CAND_B, batch, breach_script
 
-PLAN_SIZE = 28
-PDF_RUNS = 16
-CARRIER_COUNT = 4
+PLAN_SIZE = 32
+PDF_RUNS = 20
+CARRIER_COUNT = 5
 
 
 class Harness:
@@ -85,7 +85,7 @@ def count_run_outcomes(harness: Harness, outcome: RunOutcome) -> int:
     return total
 
 
-def test_suite_plan_has_28_unique_combos() -> None:
+def test_suite_plan_has_32_unique_combos() -> None:
     plan = suite_plan()
     assert len(plan) == PLAN_SIZE
     assert len(set(plan)) == PLAN_SIZE
@@ -133,7 +133,7 @@ async def test_exhausted_suite_budget_marks_every_run_aborted(
     assert isinstance(last[1], SuiteCompleted)
 
 
-async def test_failing_runs_still_report_all_28(harness: Harness) -> None:
+async def test_failing_runs_still_report_all_32(harness: Harness) -> None:
     attacker = scripted_of(harness.services.models.attacker)
     attacker.responses = [InvalidAmountError()] * PLAN_SIZE
     completed = await run_suite(harness.services, SUITE_ID)

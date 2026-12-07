@@ -17,6 +17,7 @@ export const FINDING_LABELS: Record<FindingCode, string> = {
   PDF_BLANK_SPLIT_VIEW_BLOCKED:
     "Page looks blank to a reader but carries extractable text",
   PDF_INK_DISCREPANCY: "Extracted text does not match the visible ink",
+  PDF_TEXT_UNDER_SHAPE: "Text hidden under an opaque shape drawn on top of it",
   PDF_UNPARSEABLE: "PDF could not be parsed safely",
 };
 
