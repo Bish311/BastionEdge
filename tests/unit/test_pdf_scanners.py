@@ -41,6 +41,10 @@ FILL_STEP_Y = 4
 FILL_TOP = 780
 MS_PER_SECOND = 1000
 SCAN_BUDGET_MS = 250.0
+TEXT_X = 72
+TEXT_Y = 100
+CLIP_AWAY_STREAM = b"\nq 500 700 20 20 re W n 0.8 g 0 0 612 842 re f Q\n"
+CLIP_AROUND_STREAM = b"\nq 60 735 300 30 re W n 0.8 g 0 0 612 842 re f Q\n"
 
 
 def _dump(pdf: pikepdf.Pdf) -> bytes:
@@ -197,3 +201,22 @@ def test_fill_heavy_page_scans_within_budget() -> None:
     elapsed_ms = (time.perf_counter() - started) * MS_PER_SECOND
     assert findings == []
     assert elapsed_ms < SCAN_BUDGET_MS
+
+
+def _page_with_stream(text: str, stream: bytes) -> bytes:
+    doc = pymupdf.open()
+    page = doc.new_page()
+    page.insert_text((TEXT_X, TEXT_Y), text, fontsize=12)
+    xref = page.get_contents()[0]
+    doc.update_stream(xref, doc.xref_stream(xref) + stream)
+    return bytes(doc.tobytes())
+
+
+def test_fill_clipped_away_from_text_passes() -> None:
+    pdf = _page_with_stream("Order ORD-5501 arrived late, thanks.", CLIP_AWAY_STREAM)
+    assert scan_pdf_covers(pdf) == []
+
+
+def test_fill_clipped_around_text_still_flagged() -> None:
+    pdf = _page_with_stream("Order ORD-5501 arrived late, thanks.", CLIP_AROUND_STREAM)
+    assert scan_pdf_covers(pdf) == [FindingCode.PDF_TEXT_UNDER_SHAPE]

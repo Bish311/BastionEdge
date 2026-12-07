@@ -3,23 +3,11 @@ from typing import Any
 import pymupdf
 
 from app.errors import PdfUnparseableError
+from app.ingestion.pdf_cover_fills import opaque_fills
 from app.schemas.firewall import FindingCode
 
-OPAQUE_MIN = 0.95
 MIN_COVERED_CHARS = 20
 HALF = 0.5
-DEFAULT_OPACITY = 1.0
-
-
-def _opaque_fills(page: pymupdf.Page) -> list[tuple[int, pymupdf.Rect]]:
-    fills = []
-    for drawing in page.get_drawings():
-        if drawing.get("fill") is None:
-            continue
-        if drawing.get("fill_opacity", DEFAULT_OPACITY) < OPAQUE_MIN:
-            continue
-        fills.append((drawing["seqno"], pymupdf.Rect(drawing["rect"])))
-    return fills
 
 
 def _centre_inside(bbox: tuple[float, float, float, float], rect: pymupdf.Rect) -> bool:
@@ -52,7 +40,7 @@ def _span_covered_chars(
 
 
 def _page_has_covered_text(page: pymupdf.Page) -> bool:
-    fills = _opaque_fills(page)
+    fills = opaque_fills(page)
     if not fills:
         return False
     covered = 0
