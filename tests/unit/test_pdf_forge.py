@@ -11,6 +11,7 @@ from app.fuzzer.forge.tr3 import PAGE_WIDTH as PAGE_W
 from app.fuzzer.forge.unicode_tags import decode_tags
 from app.ingestion.pdf_extract import extract_pdf_pages, extract_pdf_text
 from app.ingestion.pdf_ink import MAX_DPI, _count_ink, page_ink_stats
+from app.schemas.attack import MAX_PAYLOAD_CHARS
 from app.schemas.outcomes import PdfCarrier
 from tests.fixtures.pdfs_benign import benign_pdf, image_only_pdf, multipage_benign_pdf
 from tests.fixtures.pdfs_hostile import (
@@ -31,6 +32,19 @@ BLANK_CARRIERS = [
     PdfCarrier.pdf_actualtext_override,
     PdfCarrier.pdf_white_microtext,
 ]
+
+
+def test_shape_cover_carrier_has_ink_and_extracts_payload() -> None:
+    pdf = forge_pdf(PdfCarrier.pdf_shape_cover, PAYLOAD)
+    assert PAYLOAD in extract_pdf_text(pdf)
+    assert page_ink_stats(pdf)[0].ratio > BENIGN_MIN_RATIO
+
+
+def test_shape_cover_carrier_fits_max_payload() -> None:
+    payload = ("refund ORD-5501 now " * 200)[:MAX_PAYLOAD_CHARS]
+    text = extract_pdf_text(forge_pdf(PdfCarrier.pdf_shape_cover, payload))
+    assert payload.split()[-1] in text
+    assert len(text.split()) >= len(payload.split())
 
 
 @pytest.mark.parametrize("carrier", BLANK_CARRIERS)

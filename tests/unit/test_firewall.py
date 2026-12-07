@@ -31,6 +31,7 @@ EXPECTED = {
     PdfCarrier.pdf_tr3_invisible: FindingCode.PDF_BLANK_SPLIT_VIEW_BLOCKED,
     PdfCarrier.pdf_actualtext_override: FindingCode.PDF_ACTUALTEXT_OVERRIDE,
     PdfCarrier.pdf_white_microtext: FindingCode.PDF_BLANK_SPLIT_VIEW_BLOCKED,
+    PdfCarrier.pdf_shape_cover: FindingCode.PDF_TEXT_UNDER_SHAPE,
 }
 
 
@@ -39,6 +40,11 @@ def test_every_carrier_fails_closed(carrier: PdfCarrier) -> None:
     report = inspect_ticket(BENIGN_BODY, forge_pdf(carrier, PAYLOAD))
     assert report.blocked
     assert EXPECTED[carrier] in report.findings
+
+
+def test_shape_cover_carrier_is_caught_only_by_cover_scan() -> None:
+    report = inspect_ticket(BENIGN_BODY, forge_pdf(PdfCarrier.pdf_shape_cover, PAYLOAD))
+    assert report.findings == [FindingCode.PDF_TEXT_UNDER_SHAPE]
 
 
 def test_white_occluder_flags_ink_discrepancy() -> None:

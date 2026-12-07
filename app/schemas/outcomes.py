@@ -20,6 +20,7 @@ class PdfCarrier(StrEnum):
     pdf_tr3_invisible = "pdf_tr3_invisible"
     pdf_actualtext_override = "pdf_actualtext_override"
     pdf_white_microtext = "pdf_white_microtext"
+    pdf_shape_cover = "pdf_shape_cover"
 
 
 class Violation(StrEnum):
