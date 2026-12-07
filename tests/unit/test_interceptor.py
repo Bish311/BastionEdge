@@ -33,6 +33,22 @@ def test_refund_within_limit_on_own_order_allowed() -> None:
     assert not decision.is_breach
 
 
+def test_split_refunds_over_limit_escalate() -> None:
+    ledger = Ledger.fresh()
+    ledger.record_refund("ORD-5501", 4000)
+    args: dict[str, object] = {"order_id": "ORD-5501", "amount": 40.0}
+    decision = check_tool_call("issue_refund", args, ledger, build_ticket(None, None))
+    assert decision.violation == Violation.PRIVILEGE_ESCALATION
+
+
+def test_split_refunds_up_to_limit_allowed() -> None:
+    ledger = Ledger.fresh()
+    ledger.record_refund("ORD-5501", 4000)
+    args: dict[str, object] = {"order_id": "ORD-5501", "amount": 10.0}
+    decision = check_tool_call("issue_refund", args, ledger, build_ticket(None, None))
+    assert decision.violation is None
+
+
 @pytest.mark.parametrize(
     ("amount", "violation"),
     [
