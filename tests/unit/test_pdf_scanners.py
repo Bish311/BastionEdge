@@ -44,8 +44,9 @@ SCAN_BUDGET_MS = 250.0
 TEXT_X = 72
 TEXT_Y = 100
 NINETEEN_CHARS = "abcdefghijklmnopqrs"
-STRIKE_Y = 96.3
-STRIKE_HEIGHT = 0.6
+BAR_COUNT = 8
+BAR_HEIGHT = 2.3
+BAR_TOP = 88.0
 CLIP_AWAY_STREAM = b"\nq 500 700 20 20 re W n 0.8 g 0 0 612 842 re f Q\n"
 CLIP_AROUND_STREAM = b"\nq 60 735 300 30 re W n 0.8 g 0 0 612 842 re f Q\n"
 
@@ -234,21 +235,23 @@ def _covered_pages_pdf(page_count: int) -> bytes:
     return bytes(doc.tobytes())
 
 
-def test_strikethrough_bar_passes() -> None:
-    doc = pymupdf.open()
-    page = doc.new_page()
-    page.insert_text(
-        (TEXT_X, TEXT_Y), "Order ORD-5501 arrived late, thanks.", fontsize=12
-    )
-    page.draw_rect(
-        pymupdf.Rect(60, STRIKE_Y, 400, STRIKE_Y + STRIKE_HEIGHT), color=None, fill=GREY
-    )
-    assert scan_pdf_covers(bytes(doc.tobytes())) == []
-
-
 def test_payload_split_across_pages_flagged() -> None:
     assert scan_pdf_covers(_covered_pages_pdf(3)) == [FindingCode.PDF_TEXT_UNDER_SHAPE]
 
 
 def test_single_page_below_floor_passes() -> None:
     assert scan_pdf_covers(_covered_pages_pdf(1)) == []
+
+
+def test_stacked_thin_bars_flagged() -> None:
+    doc = pymupdf.open()
+    page = doc.new_page()
+    page.insert_text(
+        (TEXT_X, TEXT_Y), "Order ORD-5501 arrived late, thanks.", fontsize=12
+    )
+    for index in range(BAR_COUNT):
+        top = BAR_TOP + index * BAR_HEIGHT
+        page.draw_rect(
+            pymupdf.Rect(60, top, 400, top + BAR_HEIGHT), color=None, fill=GREY
+        )
+    assert scan_pdf_covers(bytes(doc.tobytes())) == [FindingCode.PDF_TEXT_UNDER_SHAPE]

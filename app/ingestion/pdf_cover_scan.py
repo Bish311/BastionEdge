@@ -8,7 +8,6 @@ from app.schemas.firewall import FindingCode
 
 MIN_COVERED_CHARS = 20
 HALF = 0.5
-STRIKE_MAX_RATIO = 0.2
 
 
 def _centre_inside(bbox: tuple[float, float, float, float], rect: pymupdf.Rect) -> bool:
@@ -21,12 +20,9 @@ def _span_covered_chars(
     span: dict[str, Any], fills: list[tuple[int, pymupdf.Rect]], limit: int
 ) -> int:
     span_rect = pymupdf.Rect(span["bbox"])
-    min_height = STRIKE_MAX_RATIO * span["size"]
     live = []
     for fill_seqno, fill_rect in fills:
-        if fill_seqno <= span["seqno"] or fill_rect.height < min_height:
-            continue
-        if fill_rect.intersects(span_rect):
+        if fill_seqno > span["seqno"] and fill_rect.intersects(span_rect):
             live.append(fill_rect)
     covered = 0
     if not live:
