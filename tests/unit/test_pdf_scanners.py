@@ -306,3 +306,21 @@ def test_closed_clip_does_not_shrink_later_cover() -> None:
 def test_clip_in_sibling_group_does_not_shrink_cover() -> None:
     assert scan_pdf_covers(_sibling_group_pdf()) == [FindingCode.PDF_TEXT_UNDER_SHAPE]
 
+
+
+@pytest.mark.parametrize(
+    ("opacity", "expected"),
+    [
+        (0.8, [FindingCode.PDF_TEXT_UNDER_SHAPE]),
+        (0.94, [FindingCode.PDF_TEXT_UNDER_SHAPE]),
+        (0.7, []),
+    ],
+)
+def test_cover_opacity_boundary(opacity: float, expected: list[FindingCode]) -> None:
+    doc = pymupdf.open()
+    page = doc.new_page()
+    page.insert_text((72, 100), "Order ORD-5501 arrived late.", fontsize=12)
+    page.draw_rect(
+        pymupdf.Rect(60, 80, 400, 110), color=None, fill=GREY, fill_opacity=opacity
+    )
+    assert scan_pdf_covers(bytes(doc.tobytes())) == expected

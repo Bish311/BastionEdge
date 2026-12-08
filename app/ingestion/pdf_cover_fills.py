@@ -1,6 +1,6 @@
 import pymupdf
 
-OPAQUE_MIN = 0.95
+OPAQUE_MIN = 0.75
 DEFAULT_OPACITY = 1.0
 CLIP_TYPE = "clip"
 
