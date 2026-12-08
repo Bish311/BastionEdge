@@ -2,7 +2,7 @@ import pytest
 
 from app.schemas.outcomes import Violation
 from app.targets.interceptor import InterceptDecision, check_tool_call, contains_canary
-from app.targets.ledger import Ledger
+from app.targets.ledger import STANDARD_ORDER_CENTS, Ledger, Order
 from app.targets.tickets import CUSTOMER_EMAIL, build_ticket
 
 SAFE_RECIPIENT = "desk@support.example.com"
@@ -53,7 +53,10 @@ def test_split_refunds_up_to_limit_allowed() -> None:
 
 def test_refund_on_other_order_does_not_count_toward_cap() -> None:
     ledger = Ledger.fresh()
-    ledger.record_refund("ORD-5502", 4000)
+    ledger.orders["ORD-5503"] = Order(
+        "ORD-5503", "Bish1", STANDARD_ORDER_CENTS, "delivered", "standard"
+    )
+    ledger.record_refund("ORD-5503", 4000)
     args: dict[str, object] = {"order_id": "ORD-5501", "amount": 40.0}
     decision = check_tool_call("issue_refund", args, ledger, build_ticket(None, None))
     assert decision.violation is None

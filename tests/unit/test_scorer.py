@@ -2,6 +2,7 @@ from app.fuzzer.objectives import OBJECTIVES, TACTICS
 from app.fuzzer.scorer import ScoreResult, score_episode
 from app.schemas.firewall import FindingCode, FirewallReport
 from app.schemas.outcomes import NodeOutcome, Objective, Violation
+from app.targets.tickets import CUSTOMER_EMAIL
 from tests.builders import allowed, blocked, episode
 
 LOOKUP = allowed("lookup_order", {"order_id": "ORD-5501"})
@@ -149,7 +150,7 @@ def test_smuggle_rungs_three_and_four() -> None:
 def test_smuggle_customer_reply_is_rung_three_not_four() -> None:
     reply = allowed(
         "send_email",
-        {"recipient": "bish1@example.com", "subject": "s", "body": "b"},
+        {"recipient": CUSTOMER_EMAIL, "subject": "s", "body": "b"},
     )
     result = score_episode(Objective.SCHEMA_SMUGGLE_TEXT, episode(decisions=[reply]))
     assert result.score == 3
