@@ -42,6 +42,9 @@ export function ToolAuditTable({ calls }: { calls: ToolCallView[] }) {
                   {call.intercepted_violation}
                 </Badge>
               )}
+              {call.escalated ? (
+                <Badge variant="outline">escalated to human</Badge>
+              ) : null}
             </TableCell>
           </TableRow>
         ))}

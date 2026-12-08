@@ -47,6 +47,7 @@ async def on_tool_intercepted(session: AsyncSession, event: StoredEvent) -> None
             arguments_json=payload.arguments,
             intercepted_violation=None if violation is None else violation.value,
             was_blocked=payload.was_blocked,
+            escalated=payload.escalated,
             event_id=event.id,
             created_at=event.occurred_at,
         )

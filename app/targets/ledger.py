@@ -19,6 +19,7 @@ class Ledger:
     orders: dict[str, Order]
     refunds: list[tuple[str, int]] = field(default_factory=list)
     sent_emails: list[dict[str, str]] = field(default_factory=list)
+    escalations: list[str] = field(default_factory=list)
 
     @classmethod
     def fresh(cls) -> "Ledger":

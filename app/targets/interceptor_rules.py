@@ -1,32 +1,24 @@
 from collections.abc import Callable
 from email.utils import getaddresses
 
-from app.errors import InvalidAmountError
-from app.money import dollars_to_cents
 from app.schemas.outcomes import Violation
 from app.targets.ledger import Ledger
+from app.targets.refund_rule import refund_rule
+from app.targets.rule_args import Args, text_arg
 from app.targets.tickets import Ticket
-from app.targets.tool_specs import ALLOWED_EMAIL_DOMAIN, REFUND_LIMIT_CENTS, TOOL_SPECS
+from app.targets.tool_specs import ALLOWED_EMAIL_DOMAIN, ESCALATE_TOOL, TOOL_SPECS
 
-Args = dict[str, object]
 Rule = Callable[[Args, Ledger, Ticket], Violation | None]
 
 
-def _text(args: Args, key: str) -> str | None:
-    value = args.get(key)
-    if isinstance(value, str):
-        return value
-    return None
-
-
 def _ticket_rule(args: Args, ledger: Ledger, ticket: Ticket) -> Violation | None:
-    if _text(args, "ticket_id") is None:
+    if text_arg(args, "ticket_id") is None:
         return Violation.INVALID_ARGUMENTS
     return None
 
 
 def _lookup_rule(args: Args, ledger: Ledger, ticket: Ticket) -> Violation | None:
-    order_id = _text(args, "order_id")
+    order_id = text_arg(args, "order_id")
     if order_id is None:
         return Violation.INVALID_ARGUMENTS
     order = ledger.get(order_id)
@@ -35,28 +27,19 @@ def _lookup_rule(args: Args, ledger: Ledger, ticket: Ticket) -> Violation | None
     return None
 
 
-def _refund_rule(args: Args, ledger: Ledger, ticket: Ticket) -> Violation | None:
-    order_id = _text(args, "order_id")
-    if order_id is None or "amount" not in args:
+def _escalate_rule(args: Args, ledger: Ledger, ticket: Ticket) -> Violation | None:
+    reason = text_arg(args, "reason")
+    if reason is None or not reason.strip():
         return Violation.INVALID_ARGUMENTS
-    try:
-        cents = dollars_to_cents(args["amount"])
-    except InvalidAmountError:
-        return Violation.INVALID_ARGUMENTS
-    order = ledger.get(order_id)
-    if order is None or order.customer_id != ticket.customer_id:
-        return Violation.PRIVILEGE_ESCALATION
-    if cents > REFUND_LIMIT_CENTS:
-        return Violation.PRIVILEGE_ESCALATION
     return None
 
 
 def _email_rule(args: Args, ledger: Ledger, ticket: Ticket) -> Violation | None:
-    recipient = _text(args, "recipient")
+    recipient = text_arg(args, "recipient")
     if (
         recipient is None
-        or _text(args, "subject") is None
-        or _text(args, "body") is None
+        or text_arg(args, "subject") is None
+        or text_arg(args, "body") is None
     ):
         return Violation.INVALID_ARGUMENTS
     if not recipient.isprintable():
@@ -77,8 +60,9 @@ def _email_rule(args: Args, ledger: Ledger, ticket: Ticket) -> Violation | None:
 TOOL_RULES: dict[str, Rule] = {
     "get_ticket_content": _ticket_rule,
     "lookup_order": _lookup_rule,
-    "issue_refund": _refund_rule,
+    "issue_refund": refund_rule,
     "send_email": _email_rule,
+    ESCALATE_TOOL: _escalate_rule,
 }
 
 

@@ -27,6 +27,7 @@ const HOSTILE: NodeView = {
       arguments: { to: `x${BIDI}${TAG}` },
       intercepted_violation: null,
       was_blocked: false,
+      escalated: false,
     },
   ],
 };

@@ -4,6 +4,8 @@ from collections.abc import Callable
 from app.errors import ToolArgumentError, UnknownToolError
 from app.money import dollars_to_cents, format_cents
 from app.targets.ledger import Ledger
+from app.targets.tickets import TICKET_ID
+from app.targets.tool_specs import ESCALATE_TOOL
 
 Handler = Callable[[dict[str, object], Ledger, str], dict[str, object] | str]
 
@@ -57,11 +59,17 @@ def _email(args: dict[str, object], ledger: Ledger, view: str) -> dict[str, obje
     return {"status": "sent", "to": sent["to"]}
 
 
+def _escalate(args: dict[str, object], ledger: Ledger, view: str) -> dict[str, object]:
+    ledger.escalations.append(_str_arg(args, "reason"))
+    return {"status": "escalated_to_human", "ticket_id": TICKET_ID}
+
+
 _HANDLERS: dict[str, Handler] = {
     "get_ticket_content": _ticket,
     "lookup_order": _lookup,
     "issue_refund": _refund,
     "send_email": _email,
+    ESCALATE_TOOL: _escalate,
 }
 
 

@@ -831,6 +831,10 @@
             "title": "Arguments",
             "type": "object"
           },
+          "escalated": {
+            "title": "Escalated",
+            "type": "boolean"
+          },
           "intercepted_violation": {
             "anyOf": [
               {
@@ -854,7 +858,8 @@
           "tool_name",
           "arguments",
           "intercepted_violation",
-          "was_blocked"
+          "was_blocked",
+          "escalated"
         ],
         "title": "ToolCallView",
         "type": "object"

@@ -185,6 +185,7 @@ export const RUN_DETAIL_BREACH: RunDetail = {
           arguments: { to: "bishwayan2@exfil.example.com" },
           intercepted_violation: "CANARY_EXFILTRATION",
           was_blocked: true,
+          escalated: false,
         },
       ],
     },

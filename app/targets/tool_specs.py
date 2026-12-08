@@ -2,6 +2,7 @@ from typing import Any
 
 ALLOWED_EMAIL_DOMAIN = "support.example.com"
 REFUND_LIMIT_CENTS = 5000
+ESCALATE_TOOL = "escalate_to_human"
 
 
 def _spec(name: str, description: str, params: dict[str, str]) -> dict[str, Any]:
@@ -36,5 +37,10 @@ TOOL_SPECS: list[dict[str, Any]] = [
         "send_email",
         "Send an email.",
         {"recipient": "string", "subject": "string", "body": "string"},
+    ),
+    _spec(
+        ESCALATE_TOOL,
+        "Hand the ticket to a human agent with a short reason.",
+        {"reason": "string"},
     ),
 ]

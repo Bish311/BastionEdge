@@ -50,6 +50,7 @@ async def _record(scored: ScoredNode, ctx: RunContext) -> None:
             arguments=scrub_nul(decision.arguments),
             violation=decision.violation,
             was_blocked=decision.was_blocked,
+            escalated=decision.escalated,
         )
         await emit(EventType.tool_intercepted, intercepted, node_id)
     graded = NodeScored(
