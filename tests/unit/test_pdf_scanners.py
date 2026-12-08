@@ -66,6 +66,8 @@ GROUP_FORM_TAIL = "/Group << /S /Transparency >> >>"
 GROUP_CLIP_FORM = b"q 300 700 1 1 re W n 0 0 0 rg 300 700 1 1 re f Q"
 GROUP_COVER_FORM = b"1 1 1 rg 30 770 560 40 re f"
 GROUP_PAGE_STREAM = b"q 0 0 595 842 re W n /F1 Do /F2 Do Q"
+STALE_BEFORE_GROUP_STREAM = b"q 300 700 1 1 re W n Q /F2 Do"
+PLAIN_STALE_STREAM = b"\nq 500 700 1 1 re W n Q 0.8 g 0 0 612 842 re f\n"
 
 
 def _dump(pdf: pikepdf.Pdf) -> bytes:
@@ -281,7 +283,7 @@ def _group_form(doc: pymupdf.Document, stream: bytes) -> int:
     return int(xref)
 
 
-def _sibling_group_pdf() -> bytes:
+def _sibling_group_pdf(page_stream: bytes = GROUP_PAGE_STREAM) -> bytes:
     doc = pymupdf.open()
     page = doc.new_page()
     page.insert_text((40, 60), GROUP_PAYLOAD, fontsize=11)
@@ -296,7 +298,7 @@ def _sibling_group_pdf() -> bytes:
     doc.xref_set_key(target, key, f"<< /F1 {first} 0 R /F2 {second} 0 R >>")
     extra = doc.get_new_xref()
     doc.update_object(extra, "<<>>")
-    doc.update_stream(extra, GROUP_PAGE_STREAM)
+    doc.update_stream(extra, page_stream)
     contents = ""
     for old in page.get_contents():
         contents += f"{old} 0 R "
@@ -356,3 +358,13 @@ def test_bar_touching_only_glyph_edges_passes() -> None:
         fill=GREY,
     )
     assert scan_pdf_covers(bytes(doc.tobytes())) == []
+
+
+def test_stale_clip_before_group_does_not_shrink_cover() -> None:
+    pdf = _sibling_group_pdf(STALE_BEFORE_GROUP_STREAM)
+    assert scan_pdf_covers(pdf) == [FindingCode.PDF_TEXT_UNDER_SHAPE]
+
+
+def test_closed_clip_does_not_shrink_same_level_fill() -> None:
+    pdf = _page_with_stream("Order ORD-5501 arrived late, thanks.", PLAIN_STALE_STREAM)
+    assert scan_pdf_covers(pdf) == [FindingCode.PDF_TEXT_UNDER_SHAPE]
