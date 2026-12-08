@@ -43,7 +43,7 @@ export function ToolAuditTable({ calls }: { calls: ToolCallView[] }) {
                 </Badge>
               )}
               {call.escalated ? (
-                <Badge variant="outline">escalated to human</Badge>
+                <Badge variant="outline">needs human review</Badge>
               ) : null}
             </TableCell>
           </TableRow>

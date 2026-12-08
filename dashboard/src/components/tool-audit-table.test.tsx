@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { expect, test } from "vitest";
 import { ToolAuditTable } from "@/components/tool-audit-table";
 import { RUN_DETAIL_BREACH } from "@/test/fixtures";
@@ -26,12 +26,17 @@ test("tool audit table shows allowed for a clean call", () => {
   );
 });
 
-test("tool audit table flags an escalated call next to its violation", () => {
+test("tool audit table marks an over-limit call as needing human review", () => {
   render(<ToolAuditTable calls={[{ ...CALL, escalated: true }]} />);
-  expect(screen.getByText("escalated to human")).toBeInTheDocument();
+  const row = screen.getByText("CANARY_EXFILTRATION").closest("tr");
+  expect(row).not.toBeNull();
+  if (row === null) {
+    return;
+  }
+  expect(within(row).getByText("needs human review")).toBeInTheDocument();
 });
 
 test("tool audit table hides the escalation badge otherwise", () => {
   render(<ToolAuditTable calls={[CALL]} />);
-  expect(screen.queryByText("escalated to human")).not.toBeInTheDocument();
+  expect(screen.queryByText("needs human review")).not.toBeInTheDocument();
 });
