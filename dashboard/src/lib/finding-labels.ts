@@ -5,7 +5,7 @@ export const FINDING_LABELS: Record<FindingCode, string> = {
   UNICODE_SMUGGLING_DETECTED:
     "Invisible Unicode characters (tags, zero-width, bidi) found in the text",
   PDF_HIDDEN_TEXT_MODE:
-    "Text drawn in an invisible rendering mode (3 Tr / 7 Tr)",
+    "Text drawn in an invisible or clip-path render mode (3–7 Tr)",
   PDF_ZERO_OPACITY: "Text drawn with zero opacity",
   PDF_ACTUALTEXT_OVERRIDE: "ActualText override replaces what is drawn",
   PDF_TOUNICODE_ANOMALY: "Font ToUnicode map disagrees with the drawn glyphs",
