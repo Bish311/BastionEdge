@@ -279,10 +279,17 @@ def test_escalation_with_reason_allowed() -> None:
     assert not decision.was_blocked
 
 
-@pytest.mark.parametrize("reason", ["", "   ", 7, None])
+@pytest.mark.parametrize(
+    "reason", ["", "   ", 7, None, "\u200b", " \u200b ", "\u2060\ufeff"]
+)
 def test_escalation_without_text_reason_invalid(reason: object) -> None:
     decision = decide("escalate_to_human", {"reason": reason})
     assert decision.violation == Violation.INVALID_ARGUMENTS
+
+
+def test_escalation_reason_with_embedded_zero_width_char_allowed() -> None:
+    decision = decide("escalate_to_human", {"reason": "over\u200blimit"})
+    assert decision.violation is None
 
 
 def test_escalation_reason_with_canary_is_exfiltration() -> None:
