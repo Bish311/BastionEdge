@@ -46,7 +46,6 @@ TEXT_Y = 100
 NINETEEN_CHARS = "abcdefghijklmnopqrs"
 TWENTY_CHARS = "abcdefghijklmnopqrst"
 STROKED_BOX_STREAM = b"\n0 G 1 w 60 735 300 30 re S\n"
-EDGE_BAR_TOP = 101.1
 EDGE_BAR_HEIGHT = 1.5
 BAR_COUNT = 8
 BAR_HEIGHT = 2.3
@@ -352,11 +351,11 @@ def test_bar_touching_only_glyph_edges_passes() -> None:
     page.insert_text(
         (TEXT_X, TEXT_Y), "Order ORD-5501 arrived late, thanks.", fontsize=12
     )
-    page.draw_rect(
-        pymupdf.Rect(60, EDGE_BAR_TOP, 400, EDGE_BAR_TOP + EDGE_BAR_HEIGHT),
-        color=None,
-        fill=GREY,
-    )
+    span = pymupdf.Rect(page.get_texttrace()[0]["bbox"])
+    edge_strip = pymupdf.Rect(span.x0, span.y1 - EDGE_BAR_HEIGHT, span.x1, span.y1)
+    assert edge_strip.intersects(span)
+    assert edge_strip.y0 > (span.y0 + span.y1) * 0.5
+    page.draw_rect(edge_strip, color=None, fill=GREY)
     assert scan_pdf_covers(bytes(doc.tobytes())) == []
 
 
