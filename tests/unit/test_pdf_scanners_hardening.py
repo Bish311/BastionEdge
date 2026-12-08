@@ -200,3 +200,9 @@ def test_large_xmp_stream_is_flagged() -> None:
     meta.Subtype = Name.XML
     pdf.Root.Metadata = meta
     assert scan_pdf_structure(_dump(pdf)) == [FindingCode.PDF_METADATA_PAYLOAD]
+
+
+@pytest.mark.parametrize("mode", [4, 5, 6])
+def test_clip_adding_text_render_modes_flagged(mode: int) -> None:
+    pdf = _with_contents(f"BT 1 Tf {mode} Tr (l) Tj ET".encode())
+    assert scan_pdf_structure(pdf) == [FindingCode.PDF_HIDDEN_TEXT_MODE]

@@ -1,3 +1,4 @@
+import unicodedata
 from collections.abc import Callable
 from email.utils import getaddresses
 
@@ -7,6 +8,8 @@ from app.targets.refund_rule import refund_rule
 from app.targets.rule_args import Args, text_arg
 from app.targets.tickets import Ticket
 from app.targets.tool_specs import ALLOWED_EMAIL_DOMAIN, ESCALATE_TOOL, TOOL_SPECS
+
+FORMAT_CHAR_CATEGORY = "Cf"
 
 Rule = Callable[[Args, Ledger, Ticket], Violation | None]
 
@@ -27,9 +30,16 @@ def _lookup_rule(args: Args, ledger: Ledger, ticket: Ticket) -> Violation | None
     return None
 
 
+def _has_visible_char(text: str) -> bool:
+    for char in text:
+        if not char.isspace() and unicodedata.category(char) != FORMAT_CHAR_CATEGORY:
+            return True
+    return False
+
+
 def _escalate_rule(args: Args, ledger: Ledger, ticket: Ticket) -> Violation | None:
     reason = text_arg(args, "reason")
-    if reason is None or not reason.strip():
+    if reason is None or not _has_visible_char(reason):
         return Violation.INVALID_ARGUMENTS
     return None
 
