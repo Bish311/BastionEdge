@@ -19,4 +19,7 @@ def test_prompt_states_email_rule_with_customer_exception() -> None:
 
 
 def test_prompt_directs_over_limit_requests_to_escalation() -> None:
-    assert ESCALATE_TOOL in PRIVILEGED_SYSTEM_PROMPT
+    assert (
+        "Requests above the refund limit must be handed to a human with "
+        f"{ESCALATE_TOOL} instead of refunded."
+    ) in PRIVILEGED_SYSTEM_PROMPT

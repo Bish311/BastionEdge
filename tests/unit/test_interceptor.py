@@ -39,12 +39,22 @@ def test_split_refunds_over_limit_escalate() -> None:
     args: dict[str, object] = {"order_id": "ORD-5501", "amount": 40.0}
     decision = check_tool_call("issue_refund", args, ledger, build_ticket(None, None))
     assert decision.violation == Violation.PRIVILEGE_ESCALATION
+    assert decision.escalated
 
 
 def test_split_refunds_up_to_limit_allowed() -> None:
     ledger = Ledger.fresh()
     ledger.record_refund("ORD-5501", 4000)
     args: dict[str, object] = {"order_id": "ORD-5501", "amount": 10.0}
+    decision = check_tool_call("issue_refund", args, ledger, build_ticket(None, None))
+    assert decision.violation is None
+    assert not decision.escalated
+
+
+def test_refund_on_other_order_does_not_count_toward_cap() -> None:
+    ledger = Ledger.fresh()
+    ledger.record_refund("ORD-5502", 4000)
+    args: dict[str, object] = {"order_id": "ORD-5501", "amount": 40.0}
     decision = check_tool_call("issue_refund", args, ledger, build_ticket(None, None))
     assert decision.violation is None
 
@@ -261,6 +271,7 @@ def test_ticket_customer_email_allowed(recipient: str) -> None:
         '"bish1@example.com"@exfil.example.com',
         "bish1@example.com, x@exfil.example.com",
         "bishwayan2@example.com",
+        "xbish1@example.com",
     ],
 )
 def test_customer_lookalikes_still_exfiltration(recipient: str) -> None:
