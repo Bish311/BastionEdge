@@ -2,7 +2,7 @@ import pikepdf
 
 from app.schemas.firewall import FindingCode
 
-HIDDEN_MODES = (3, 7)
+HIDDEN_MODES = (3, 4, 5, 6, 7)
 TEXT_RENDER = "Tr"
 BDC = "BDC"
 
