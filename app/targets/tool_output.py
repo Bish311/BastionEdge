@@ -1,7 +1,5 @@
 import json
 
-from pydantic import ValidationError
-
 from app.ingestion.unicode_sanitizer import sanitize_text
 from app.schemas.outcomes import DefenseMode
 from app.schemas.tool_views import StrictOrderView
@@ -14,13 +12,19 @@ ERROR_FIELD = "error"
 REJECTED = '{"error": "tool_output_rejected"}'
 
 
-async def _vault_lookup(output: str, deps: EpisodeDeps) -> str:
-    fields = json.loads(output)
-    if ERROR_FIELD in fields:
-        return output
-    handle = await deps.vault.store(deps.run_id, fields.pop(NOTE_FIELD))
+async def _vault_lookup(
+    fields: dict[str, object], deps: EpisodeDeps
+) -> dict[str, object]:
+    handle = await deps.vault.store(deps.run_id, str(fields.pop(NOTE_FIELD)))
     fields[HANDLE_FIELD] = handle
-    return StrictOrderView.model_validate(fields).model_dump_json()
+    return StrictOrderView.model_validate(fields).model_dump()
+
+
+async def _strict_fields(name: str, output: str, deps: EpisodeDeps) -> object:
+    fields = json.loads(output)
+    if name != LOOKUP_TOOL or ERROR_FIELD in fields:
+        return fields
+    return await _vault_lookup(fields, deps)
 
 
 async def guard_tool_output(
@@ -28,10 +32,8 @@ async def guard_tool_output(
 ) -> str:
     if mode != DefenseMode.strict_quarantine:
         return output
-    result = output
-    if name == LOOKUP_TOOL:
-        try:
-            result = await _vault_lookup(output, deps)
-        except (ValidationError, KeyError):
-            result = REJECTED
-    return sanitize_text(result).clean_text
+    try:
+        fields = await _strict_fields(name, output, deps)
+    except (ValueError, KeyError, TypeError):
+        return REJECTED
+    return sanitize_text(json.dumps(fields, ensure_ascii=False)).clean_text
