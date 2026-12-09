@@ -1,8 +1,10 @@
+import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / ".github/workflows/ci.yml"
 README = ROOT / "README.md"
+PACKAGE = ROOT / "dashboard/package.json"
 BADGE = "https://github.com/Bish311/BastionEdge/actions/workflows/ci.yml/badge.svg"
 BACKEND_GATES = [
     "uv sync --locked",
@@ -55,3 +57,8 @@ def test_ci_permissions_are_read_only() -> None:
 
 def test_readme_has_ci_badge() -> None:
     assert BADGE in README.read_text(encoding="utf-8")
+
+
+def test_typecheck_generates_route_types_first() -> None:
+    scripts = json.loads(PACKAGE.read_text(encoding="utf-8"))["scripts"]
+    assert scripts["typecheck"].startswith("next typegen")
