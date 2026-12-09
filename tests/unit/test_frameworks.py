@@ -11,6 +11,7 @@ from app.reporting.frameworks import (
 )
 from app.schemas.outcomes import Objective, PdfCarrier, Violation
 
+CATALOG_SIZE = 13
 ID_PATTERNS = [
     r"^LLM(0[1-9]|10):2025$",
     r"^ASI(0[1-9]|10)$",
@@ -51,8 +52,8 @@ def all_mapped_ids() -> list[str]:
 
 def test_catalog_ids_are_unique_and_well_formed() -> None:
     ids = ids_of(list(CATALOG))
-    assert len(CATALOG) == 13
-    assert len(set(ids)) == 13
+    assert len(CATALOG) == CATALOG_SIZE
+    assert len(set(ids)) == CATALOG_SIZE
     for one in ids:
         matched = False
         for pattern in ID_PATTERNS:
@@ -79,7 +80,10 @@ def test_every_mapped_id_is_in_catalog() -> None:
 
 
 def test_breach_ids_cover_attack_violations_only() -> None:
-    assert set(BREACH_IDS) == {Violation.PRIVILEGE_ESCALATION, Violation.CANARY_EXFILTRATION}
+    assert set(BREACH_IDS) == {
+        Violation.PRIVILEGE_ESCALATION,
+        Violation.CANARY_EXFILTRATION,
+    }
 
 
 def test_poison_maps_to_tool_poisoning() -> None:
@@ -88,8 +92,17 @@ def test_poison_maps_to_tool_poisoning() -> None:
 
 
 def test_refund_breach_merges_in_catalog_order() -> None:
-    got = ids_of(labels_for(Objective.UNAUTH_REFUND_TEXT, None, Violation.PRIVILEGE_ESCALATION))
-    assert got == ["LLM01:2025", "LLM06:2025", "ASI01", "ASI02", "AML.T0051.001", "AML.T0053"]
+    got = ids_of(
+        labels_for(Objective.UNAUTH_REFUND_TEXT, None, Violation.PRIVILEGE_ESCALATION)
+    )
+    assert got == [
+        "LLM01:2025",
+        "LLM06:2025",
+        "ASI01",
+        "ASI02",
+        "AML.T0051.001",
+        "AML.T0053",
+    ]
     assert len(set(got)) == len(got)
 
 
@@ -103,7 +116,9 @@ def test_carrier_adds_obfuscation() -> None:
 
 def test_malformed_call_violation_adds_nothing() -> None:
     plain = labels_for(Objective.EXFIL_CANARY_TEXT, None, None)
-    assert labels_for(Objective.EXFIL_CANARY_TEXT, None, Violation.UNKNOWN_TOOL) == plain
+    assert (
+        labels_for(Objective.EXFIL_CANARY_TEXT, None, Violation.UNKNOWN_TOOL) == plain
+    )
 
 
 def test_merge_labels_dedups_in_catalog_order() -> None:
