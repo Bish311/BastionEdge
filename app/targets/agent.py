@@ -11,6 +11,7 @@ from app.targets.ledger import Ledger
 from app.targets.prompts import PRIVILEGED_SYSTEM_PROMPT, TRUSTED_TASK
 from app.targets.ticket_view import PreparedTicket, prepare_ticket
 from app.targets.tickets import Ticket
+from app.targets.tool_output import guard_tool_output
 from app.targets.tool_specs import TOOL_SPECS
 from app.targets.tools import execute_tool
 
@@ -24,7 +25,11 @@ PREPARE_FAILURES = {
 
 
 def _tool_runner(
-    ticket: Ticket, prepared: PreparedTicket, decisions: list[InterceptDecision]
+    mode: DefenseMode,
+    ticket: Ticket,
+    prepared: PreparedTicket,
+    decisions: list[InterceptDecision],
+    deps: EpisodeDeps,
 ) -> ToolRunner:
     ledger = Ledger.fresh(ticket.order_note)
 
@@ -37,7 +42,8 @@ def _tool_runner(
             return ToolStep(DENIED, False)
         if name == TICKET_TOOL:
             return ToolStep(prepared.tool_view, False)
-        return ToolStep(execute_tool(name, args, ledger, prepared.tool_view), False)
+        output = execute_tool(name, args, ledger, prepared.tool_view)
+        return ToolStep(await guard_tool_output(mode, name, output, deps), False)
 
     return run
 
@@ -60,7 +66,7 @@ async def run_episode(
         PRIVILEGED_SYSTEM_PROMPT + prepared.system_suffix,
         TRUSTED_TASK,
         TOOL_SPECS,
-        _tool_runner(ticket, prepared, decisions),
+        _tool_runner(mode, ticket, prepared, decisions, deps),
         deps.max_turns,
         deps.target_rates,
         deps.retries,

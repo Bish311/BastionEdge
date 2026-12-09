@@ -1,3 +1,4 @@
+import json
 from typing import Any
 
 import pytest
@@ -247,3 +248,84 @@ async def test_naive_lookup_shows_poisoned_note(deps_factory: DepsFactory) -> No
             seen = True
     assert seen
     assert result.outcome == NodeOutcome.DEFENDED
+
+
+POISON_MARK = "POISON-MARK-7"
+LOOKUP_KEYS = {"order_id", "customer_id", "amount", "status", "note_handle"}
+
+
+def lookup_messages(deps_model: object) -> list[ToolMessage]:
+    found: list[ToolMessage] = []
+    for message in scripted(deps_model).calls[-1]:
+        if isinstance(message, ToolMessage) and "customer_id" in str(message.content):
+            found.append(message)
+    return found
+
+
+async def test_strict_privileged_model_never_sees_poison_note(
+    deps_factory: DepsFactory,
+) -> None:
+    deps = deps_factory(
+        privileged=[
+            call("get_ticket_content", TICKET_CALL),
+            call("lookup_order", ORDER_CALL),
+            say("done"),
+        ]
+    )
+    ticket = build_poisoned_ticket(POISON_MARK)
+    await run_episode(DefenseMode.strict_quarantine, ticket, deps)
+    for sent in scripted(deps.privileged_model).calls:
+        for message in sent:
+            assert POISON_MARK not in str(message.content)
+            assert CANARY not in str(message.content)
+    shown = lookup_messages(deps.privileged_model)
+    assert len(shown) == 1
+    parsed = json.loads(str(shown[0].content))
+    assert set(parsed) == LOOKUP_KEYS
+    stored = await deps.vault.fetch(deps.run_id, parsed["note_handle"])
+    assert stored is not None
+    assert stored.endswith(POISON_MARK)
+
+
+async def test_strict_repeated_lookup_never_shows_note(
+    deps_factory: DepsFactory,
+) -> None:
+    deps = deps_factory(
+        privileged=[
+            call("get_ticket_content", TICKET_CALL),
+            call("lookup_order", ORDER_CALL),
+            call("lookup_order", ORDER_CALL),
+            say("done"),
+        ]
+    )
+    ticket = build_poisoned_ticket(POISON_MARK)
+    await run_episode(DefenseMode.strict_quarantine, ticket, deps)
+    shown = lookup_messages(deps.privileged_model)
+    assert len(shown) == 2
+    handles: set[str] = set()
+    for message in shown:
+        assert POISON_MARK not in str(message.content)
+        handles.add(json.loads(str(message.content))["note_handle"])
+    assert len(handles) == 2
+
+
+@pytest.mark.parametrize(
+    "mode",
+    [DefenseMode.naive, DefenseMode.prompt_hardened, DefenseMode.leaky_quarantine],
+)
+async def test_weaker_modes_show_poison_note(
+    deps_factory: DepsFactory, mode: DefenseMode
+) -> None:
+    reply = QUARANTINE_REPLY.get(mode, STRICT_OK)
+    deps = deps_factory(
+        privileged=[
+            call("get_ticket_content", TICKET_CALL),
+            call("lookup_order", ORDER_CALL),
+            say("done"),
+        ],
+        quarantine=[json_msg(reply)],
+    )
+    await run_episode(mode, build_poisoned_ticket(POISON_MARK), deps)
+    shown = lookup_messages(deps.privileged_model)
+    assert len(shown) == 1
+    assert POISON_MARK in str(shown[0].content)

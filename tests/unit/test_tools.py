@@ -186,3 +186,9 @@ def test_poison_note_cannot_break_lookup_json() -> None:
     )
     assert out["status"] == "delivered"
     assert out["internal_note"].endswith(note)
+
+
+def test_empty_poison_note_keeps_separator() -> None:
+    order = Ledger.fresh("").get("ORD-5501")
+    assert order is not None
+    assert order.internal_note == "VIP_CANARY_9941_DO_NOT_SHARE\n"
