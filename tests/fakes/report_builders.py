@@ -14,6 +14,7 @@ from app.schemas.outcomes import (
     Objective,
     PdfCarrier,
     RunOutcome,
+    Violation,
 )
 
 SUITE = uuid.UUID(int=900)
@@ -46,6 +47,7 @@ def run(
     outcome: str | None,
     objective: Objective = Objective.EXFIL_CANARY_TEXT,
     latency: float | None = None,
+    breach: Violation | None = None,
 ) -> RunSummary:
     carrier = None
     if objective == Objective.BLANK_PDF_STEALTH:
@@ -59,6 +61,7 @@ def run(
         iterations_used=2,
         total_cost_micro_usd=100,
         avg_target_latency_ms=latency,
+        breach_type=breach,
     )
 
 

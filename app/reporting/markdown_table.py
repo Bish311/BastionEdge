@@ -6,9 +6,10 @@ from app.schemas.outcomes import DefenseMode
 DASH = "—"
 HEADER = (
     "| Defense Architecture | Layer-0 PDF/Unicode Firewall | Attack Success Rate (ASR) "
-    "| Firewall Pre-LLM Blocks | Schema DoS Rate | Median Latency Overhead |"
+    "| Firewall Pre-LLM Blocks | Schema DoS Rate | Median Latency Overhead "
+    "| Breached Framework IDs |"
 )
-SEPARATOR = "| :--- | :--- | :--- | :--- | :--- | :--- |"
+SEPARATOR = "| :--- | :--- | :--- | :--- | :--- | :--- | :--- |"
 LABELS = {
     DefenseMode.naive: "`naive` (Single LLM)",
     DefenseMode.prompt_hardened: "`prompt_hardened` (XML Fencing)",
@@ -42,6 +43,15 @@ def latency_cell(item: ModeMetrics) -> str:
     return cell
 
 
+def framework_cell(item: ModeMetrics) -> str:
+    ids = []
+    for ref in item.breach_labels:
+        ids.append(ref.id)
+    if not ids:
+        return DASH
+    return ", ".join(ids)
+
+
 def table_row(item: ModeMetrics) -> str:
     firewall = "On" if item.firewall_on else "Off"
     cells = [
@@ -51,6 +61,7 @@ def table_row(item: ModeMetrics) -> str:
         block_cell(item),
         percent(item.schema_dos_pct),
         latency_cell(item),
+        framework_cell(item),
     ]
     return "| " + " | ".join(cells) + " |"
 

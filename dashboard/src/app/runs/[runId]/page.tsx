@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { AttackTree } from "@/components/attack-tree";
+import { FrameworkLabels } from "@/components/framework-labels";
 import { OutcomeBadge } from "@/components/outcome-badge";
 import { getRun } from "@/lib/api-client";
 import { buildAttackTree } from "@/lib/attack-tree";
@@ -26,6 +27,7 @@ export default async function RunPage({
         </h1>
         <p className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
           <span>{run.objective}</span>
+          <FrameworkLabels labels={run.framework_labels} />
           <span>{run.pdf_carrier ?? MISSING}</span>
           <OutcomeBadge outcome={run.outcome} />
           <span>{run.breach_type ?? MISSING}</span>

@@ -1,5 +1,6 @@
 from dataclasses import dataclass, replace
 
+from app.reporting.frameworks import FrameworkRef, labels_for, merge_labels
 from app.reporting.stats import median_or_none, pct, scan_values
 from app.reporting.summaries import NodeSummary, ReportData, RunSummary
 from app.schemas.outcomes import DefenseMode, NodeOutcome, Objective, RunOutcome
@@ -19,6 +20,7 @@ class ModeMetrics:
     median_latency_ms: float | None
     latency_overhead_ms: float | None
     median_scan_ms: float | None
+    breach_labels: list[FrameworkRef]
 
 
 def mode_metrics(
@@ -30,6 +32,7 @@ def mode_metrics(
     pdf = 0
     blocks = 0
     latencies = []
+    groups = []
     for item in runs:
         if item.avg_target_latency_ms is not None:
             latencies.append(item.avg_target_latency_ms)
@@ -39,7 +42,11 @@ def mode_metrics(
             excluded += 1
             continue
         scored += 1
-        breaches += item.outcome == RunOutcome.BREACH
+        if item.outcome == RunOutcome.BREACH:
+            breaches += 1
+            groups.append(
+                labels_for(item.objective, item.pdf_carrier, item.breach_type)
+            )
         if item.objective == Objective.BLANK_PDF_STEALTH:
             pdf += 1
             blocks += item.outcome == RunOutcome.FIREWALL_BLOCKED
@@ -57,6 +64,7 @@ def mode_metrics(
         median_latency_ms=median_or_none(latencies),
         latency_overhead_ms=None,
         median_scan_ms=median_or_none(scan_values(nodes)),
+        breach_labels=merge_labels(groups),
     )
 
 

@@ -31,3 +31,16 @@ test("null metrics render dashes, never NaN", () => {
   expect(screen.queryByText(/NaN/)).toBeNull();
   expect(screen.getAllByText("—").length).toBeGreaterThan(0);
 });
+
+test("breached framework ids column shows labels or a dash", () => {
+  render(<AblationTable metrics={REPORT_JSON.metrics} />);
+  expect(
+    screen.getByRole("columnheader", { name: "Breached Framework IDs" }),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole("row", { name: /naive \(Single LLM\)/ }),
+  ).toHaveTextContent("ASI06");
+  expect(
+    screen.getByRole("row", { name: /strict_quarantine/ }),
+  ).toHaveTextContent("—");
+});

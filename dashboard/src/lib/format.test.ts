@@ -74,6 +74,7 @@ const METRIC: ModeMetricsView = {
   median_latency_ms: 90,
   latency_overhead_ms: 12,
   median_scan_ms: 3,
+  breach_labels: [],
 };
 const STRICT: ModeMetricsView = { ...METRIC, mode: "strict_quarantine" };
 

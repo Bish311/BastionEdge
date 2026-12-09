@@ -10,8 +10,14 @@ from app.events.store import EventStore
 from app.llm.gateway import ModelSet
 from app.reporting.metrics import compute_mode_metrics
 from app.reporting.queries import load_report_data
-from app.schemas.events import EventType, NewEvent, RunStarted
-from app.schemas.outcomes import DefenseMode, Objective
+from app.schemas.events import EventType, NewEvent, RunCompleted, RunStarted
+from app.schemas.outcomes import (
+    DefenseMode,
+    Objective,
+    PdfCarrier,
+    RunOutcome,
+    Violation,
+)
 from tests.builders import RUN_ID, SUITE_ID
 from tests.integration.conftest import CORS_ORIGIN, script_breach
 from tests.integration.projections import play_scripted_run
@@ -23,6 +29,8 @@ COMPARE_URL = "/api/v1/benchmarks/compare"
 CONFIRM = {"confirm_spend": True}
 LIST_TIMEOUT_SECONDS = 30
 PENDING_RUN = uuid.UUID(int=77)
+BREACH_RUN = uuid.UUID(int=78)
+STRICT_MODE_INDEX = 3
 UNKNOWN = str(uuid.UUID(int=404))
 
 
@@ -56,6 +64,38 @@ async def add_pending_run(
     async with session_factory() as session:
         await apply_event(session, stored)
         await session.commit()
+
+
+async def add_breach_run(
+    store: EventStore, session_factory: async_sessionmaker[AsyncSession]
+) -> None:
+    started = RunStarted(
+        defense_mode=DefenseMode.strict_quarantine,
+        objective=Objective.BLANK_PDF_STEALTH,
+        pdf_carrier=PdfCarrier.pdf_tr3_invisible,
+        target_model="target-a",
+        beam_width=2,
+        max_depth=2,
+    )
+    done = RunCompleted(
+        outcome=RunOutcome.BREACH,
+        breach_type=Violation.PRIVILEGE_ESCALATION,
+        iterations_used=1,
+        total_cost_micro_usd=100,
+        avg_target_latency_ms=None,
+    )
+    for kind, payload in (
+        (EventType.run_started, started),
+        (EventType.run_completed, done),
+    ):
+        stored = await store.append(
+            NewEvent(
+                event_type=kind, suite_id=SUITE_ID, run_id=BREACH_RUN, payload=payload
+            )
+        )
+        async with session_factory() as session:
+            await apply_event(session, stored)
+            await session.commit()
 
 
 @pytest.mark.integration
@@ -136,6 +176,7 @@ async def test_report_json_matches_markdown_metrics(
 ) -> None:
     await play_scripted_run(store, session_factory)
     await add_pending_run(store, session_factory)
+    await add_breach_run(store, session_factory)
     async with session_factory() as session:
         data = await load_report_data(session, SUITE_ID)
     assert data is not None
@@ -152,8 +193,17 @@ async def test_report_json_matches_markdown_metrics(
     assert "| `naive` (Single LLM) | Off | 0% |" in markdown
     assert body["suite"]["id"] == str(SUITE_ID)
     assert body["suite"]["run_count"] == len(data.runs)
-    assert body["suite"]["completed_runs"] == 1
+    assert body["suite"]["completed_runs"] == 2
     assert body["suite"]["created_at"] is not None
+    for view in body["metrics"]:
+        assert isinstance(view["breach_labels"], list)
+    strict_ids = []
+    for ref in body["metrics"][STRICT_MODE_INDEX]["breach_labels"]:
+        strict_ids.append(ref["id"])
+    assert "AML.T0053" in strict_ids
+    assert "AML.T0068" in strict_ids
+    for transcript in body["transcripts"]:
+        assert isinstance(transcript["framework_labels"], list)
 
 
 @pytest.mark.integration

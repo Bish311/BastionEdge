@@ -41,6 +41,7 @@ function run(outcome: RunListItem["outcome"]): RunListItem {
     iterations_used: null,
     total_cost_micro_usd: null,
     created_at: "2026-12-05T10:00:00Z",
+    framework_labels: [],
   };
 }
 

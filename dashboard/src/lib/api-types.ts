@@ -195,6 +195,13 @@ export interface components {
             /** Stripped Chars */
             stripped_chars: number;
         };
+        /** FrameworkRef */
+        FrameworkRef: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -204,6 +211,8 @@ export interface components {
         ModeMetricsView: {
             /** Asr Pct */
             asr_pct: number | null;
+            /** Breach Labels */
+            breach_labels: components["schemas"]["FrameworkRef"][];
             /** Excluded Runs */
             excluded_runs: number;
             /** Firewall On */
@@ -306,6 +315,8 @@ export interface components {
              */
             created_at: string;
             defense_mode: components["schemas"]["DefenseMode"];
+            /** Framework Labels */
+            readonly framework_labels: components["schemas"]["FrameworkRef"][];
             /**
              * Id
              * Format: uuid
@@ -349,6 +360,8 @@ export interface components {
              */
             created_at: string;
             defense_mode: components["schemas"]["DefenseMode"];
+            /** Framework Labels */
+            readonly framework_labels: components["schemas"]["FrameworkRef"][];
             /**
              * Id
              * Format: uuid
@@ -443,6 +456,8 @@ export interface components {
             firewall_report: {
                 [key: string]: unknown;
             } | null;
+            /** Framework Labels */
+            readonly framework_labels: components["schemas"]["FrameworkRef"][];
             /**
              * Node Id
              * Format: uuid

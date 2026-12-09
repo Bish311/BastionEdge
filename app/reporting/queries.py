@@ -10,6 +10,7 @@ from app.reporting.summaries import (
     RunSummary,
     to_carrier,
     to_run_outcome,
+    to_violation,
 )
 from app.schemas.outcomes import DefenseMode, Objective
 
@@ -32,6 +33,7 @@ async def load_runs(session: AsyncSession, suite_id: uuid.UUID) -> list[RunSumma
                 iterations_used=row.iterations_used,
                 total_cost_micro_usd=row.total_cost_micro_usd,
                 avg_target_latency_ms=row.avg_target_latency_ms,
+                breach_type=to_violation(row.breach_type),
             )
         )
     return runs
