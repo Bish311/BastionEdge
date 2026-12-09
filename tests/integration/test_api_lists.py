@@ -154,6 +154,10 @@ async def test_report_json_matches_markdown_metrics(
     assert body["suite"]["run_count"] == len(data.runs)
     assert body["suite"]["completed_runs"] == 1
     assert body["suite"]["created_at"] is not None
+    for view in body["metrics"]:
+        assert isinstance(view["breach_labels"], list)
+    for transcript in body["transcripts"]:
+        assert isinstance(transcript["framework_labels"], list)
 
 
 @pytest.mark.integration

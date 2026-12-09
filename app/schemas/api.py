@@ -2,10 +2,11 @@ from datetime import datetime
 from typing import Literal, Self
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, computed_field, model_validator
 
 from app.config import MAX_RUN_COST_MICRO_USD
 from app.fuzzer.run_types import RunSpec
+from app.reporting.frameworks import FrameworkRef, labels_for
 from app.schemas.firewall import FirewallReport
 from app.schemas.outcomes import (
     DefenseMode,
@@ -107,6 +108,11 @@ class RunView(BaseModel):
     avg_target_latency_ms: float | None
     created_at: datetime
 
+    @computed_field
+    @property
+    def framework_labels(self) -> list[FrameworkRef]:
+        return labels_for(self.objective, self.pdf_carrier, self.breach_type)
+
 
 class RunDetail(BaseModel):
     run: RunView
@@ -124,6 +130,11 @@ class RunListItem(BaseModel):
     iterations_used: int | None
     total_cost_micro_usd: int | None
     created_at: datetime
+
+    @computed_field
+    @property
+    def framework_labels(self) -> list[FrameworkRef]:
+        return labels_for(self.objective, self.pdf_carrier, self.breach_type)
 
 
 class SuiteListItem(BaseModel):
@@ -149,6 +160,7 @@ class ModeMetricsView(BaseModel):
     median_latency_ms: float | None
     latency_overhead_ms: float | None
     median_scan_ms: float | None
+    breach_labels: list[FrameworkRef]
 
 
 class ToolCallSummaryView(BaseModel):
@@ -177,6 +189,11 @@ class TranscriptView(BaseModel):
     firewall_report: dict[str, object] | None
     quarantined_json: dict[str, object] | None
     tool_calls: list[ToolCallSummaryView]
+
+    @computed_field
+    @property
+    def framework_labels(self) -> list[FrameworkRef]:
+        return labels_for(self.objective, self.pdf_carrier, None)
 
 
 class ReportJson(BaseModel):

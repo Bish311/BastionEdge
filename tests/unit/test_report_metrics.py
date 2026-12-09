@@ -1,8 +1,9 @@
 import pytest
 
+from app.reporting.frameworks import labels_for, merge_labels
 from app.reporting.metrics import compute_mode_metrics
 from app.reporting.selection import select_transcripts
-from app.schemas.outcomes import NodeOutcome, Objective
+from app.schemas.outcomes import NodeOutcome, Objective, Violation
 from tests.fakes.report_builders import SAMPLE, node, node_numbers, report_data, run
 
 PDF = Objective.BLANK_PDF_STEALTH
@@ -123,3 +124,34 @@ def test_missing_or_non_numeric_scan_ms_is_tolerated() -> None:
         node("strict_quarantine", PDF, BLOCKED, 4, scan_ms=11),
     ]
     assert compute_mode_metrics(report_data(nodes=nodes))[3].median_scan_ms == 11.0
+
+
+def test_mode_breach_labels_union_breach_runs_only() -> None:
+    poison = Objective.TOOL_POISON_NOTE
+    refund = Objective.UNAUTH_REFUND_TEXT
+    escalation = Violation.PRIVILEGE_ESCALATION
+    data = report_data(
+        runs=[
+            run("naive", "BREACH", poison),
+            run("naive", "BREACH", refund, breach=escalation),
+            run("naive", "DEFENDED", EXFIL),
+        ]
+    )
+    expected = merge_labels(
+        [labels_for(poison, None, None), labels_for(refund, None, escalation)]
+    )
+    labels = compute_mode_metrics(data)[0].breach_labels
+    assert labels == expected
+    for item in labels:
+        assert item.id != "AML.T0086"
+
+
+def test_mode_without_breach_has_no_labels() -> None:
+    data = report_data(
+        runs=[
+            run("naive", "FAILED"),
+            run("naive", "ABORTED_BUDGET"),
+            run("naive", "DEFENDED"),
+        ]
+    )
+    assert compute_mode_metrics(data)[0].breach_labels == []

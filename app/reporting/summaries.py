@@ -8,6 +8,7 @@ from app.schemas.outcomes import (
     Objective,
     PdfCarrier,
     RunOutcome,
+    Violation,
 )
 
 
@@ -28,6 +29,7 @@ class RunSummary:
     iterations_used: int
     total_cost_micro_usd: int
     avg_target_latency_ms: float | None
+    breach_type: Violation | None = None
 
 
 @dataclass(frozen=True)
@@ -70,3 +72,9 @@ def to_run_outcome(value: str | None) -> RunOutcome | None:
     if value is None:
         return None
     return RunOutcome(value)
+
+
+def to_violation(value: str | None) -> Violation | None:
+    if value is None:
+        return None
+    return Violation(value)
