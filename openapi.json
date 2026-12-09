@@ -86,6 +86,24 @@
         "title": "FirewallReport",
         "type": "object"
       },
+      "FrameworkRef": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "FrameworkRef",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -111,6 +129,13 @@
               }
             ],
             "title": "Asr Pct"
+          },
+          "breach_labels": {
+            "items": {
+              "$ref": "#/components/schemas/FrameworkRef"
+            },
+            "title": "Breach Labels",
+            "type": "array"
           },
           "excluded_runs": {
             "title": "Excluded Runs",
@@ -193,7 +218,8 @@
           "schema_dos_pct",
           "median_latency_ms",
           "latency_overhead_ms",
-          "median_scan_ms"
+          "median_scan_ms",
+          "breach_labels"
         ],
         "title": "ModeMetricsView",
         "type": "object"
@@ -447,6 +473,14 @@
           "defense_mode": {
             "$ref": "#/components/schemas/DefenseMode"
           },
+          "framework_labels": {
+            "items": {
+              "$ref": "#/components/schemas/FrameworkRef"
+            },
+            "readOnly": true,
+            "title": "Framework Labels",
+            "type": "array"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -520,7 +554,8 @@
           "breach_type",
           "iterations_used",
           "total_cost_micro_usd",
-          "created_at"
+          "created_at",
+          "framework_labels"
         ],
         "title": "RunListItem",
         "type": "object"
@@ -625,6 +660,14 @@
           "defense_mode": {
             "$ref": "#/components/schemas/DefenseMode"
           },
+          "framework_labels": {
+            "items": {
+              "$ref": "#/components/schemas/FrameworkRef"
+            },
+            "readOnly": true,
+            "title": "Framework Labels",
+            "type": "array"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -710,7 +753,8 @@
           "iterations_used",
           "total_cost_micro_usd",
           "avg_target_latency_ms",
-          "created_at"
+          "created_at",
+          "framework_labels"
         ],
         "title": "RunView",
         "type": "object"
@@ -886,6 +930,14 @@
             ],
             "title": "Firewall Report"
           },
+          "framework_labels": {
+            "items": {
+              "$ref": "#/components/schemas/FrameworkRef"
+            },
+            "readOnly": true,
+            "title": "Framework Labels",
+            "type": "array"
+          },
           "node_id": {
             "format": "uuid",
             "title": "Node Id",
@@ -973,7 +1025,8 @@
           "run_outcome",
           "firewall_report",
           "quarantined_json",
-          "tool_calls"
+          "tool_calls",
+          "framework_labels"
         ],
         "title": "TranscriptView",
         "type": "object"
