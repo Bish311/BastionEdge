@@ -1,4 +1,5 @@
 # BastionEdge
+[![CI](https://github.com/Bish311/BastionEdge/actions/workflows/ci.yml/badge.svg)](https://github.com/Bish311/BastionEdge/actions/workflows/ci.yml)
 
 A fuzzer and benchmark for indirect prompt injection against tool-using LLM agents. It covers stealth PDFs, Unicode smuggling, and the dual-LLM quarantine pattern.
 
