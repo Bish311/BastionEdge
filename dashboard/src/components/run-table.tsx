@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FrameworkLabels } from "@/components/framework-labels";
 import { OutcomeBadge } from "@/components/outcome-badge";
 import {
   Table,
@@ -27,6 +28,7 @@ export function RunTable({ runs }: { runs: RunListItem[] }) {
           <TableHead>Carrier</TableHead>
           <TableHead>Outcome</TableHead>
           <TableHead>Breach type</TableHead>
+          <TableHead>Frameworks</TableHead>
           <TableHead>Iterations</TableHead>
           <TableHead>Cost</TableHead>
           <TableHead>Created</TableHead>
@@ -46,6 +48,9 @@ export function RunTable({ runs }: { runs: RunListItem[] }) {
               <OutcomeBadge outcome={run.outcome} />
             </TableCell>
             <TableCell>{run.breach_type ?? MISSING}</TableCell>
+            <TableCell>
+              <FrameworkLabels labels={run.framework_labels} />
+            </TableCell>
             <TableCell>{run.iterations_used ?? MISSING}</TableCell>
             <TableCell>
               {run.total_cost_micro_usd === null

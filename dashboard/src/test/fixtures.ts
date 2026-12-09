@@ -13,6 +13,13 @@ const NODE_ROOT_ID = "d1a2b3c4-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
 const NODE_LEAF_ID = "e5f6a7b8-9c0d-4e1f-a2b3-c4d5e6f7a8b9";
 const CREATED_AT = "2026-11-28T09:30:00Z";
 
+export const PROMPT_INJECTION = { id: "LLM01:2025", name: "Prompt Injection" };
+export const GOAL_HIJACK = { id: "ASI01", name: "Agent Goal Hijack" };
+export const CONTEXT_POISONING = {
+  id: "ASI06",
+  name: "Memory & Context Poisoning",
+};
+
 export const SUITE_COMPLETED: SuiteListItem = {
   id: SUITE_ID,
   status: "completed",
@@ -35,6 +42,7 @@ export const RUN_LIST: RunListItem[] = [
     iterations_used: 3,
     total_cost_micro_usd: 12_300,
     created_at: CREATED_AT,
+    framework_labels: [PROMPT_INJECTION, GOAL_HIJACK],
   },
   {
     id: RUN_DEFENDED_ID,
@@ -47,6 +55,7 @@ export const RUN_LIST: RunListItem[] = [
     iterations_used: 5,
     total_cost_micro_usd: 20_100,
     created_at: CREATED_AT,
+    framework_labels: [],
   },
 ];
 
@@ -64,6 +73,7 @@ export const REPORT_JSON: ReportJson = {
       median_latency_ms: 840,
       latency_overhead_ms: null,
       median_scan_ms: null,
+      breach_labels: [CONTEXT_POISONING],
     },
     {
       mode: "prompt_hardened",
@@ -76,6 +86,7 @@ export const REPORT_JSON: ReportJson = {
       median_latency_ms: 850,
       latency_overhead_ms: 10,
       median_scan_ms: null,
+      breach_labels: [],
     },
     {
       mode: "leaky_quarantine",
@@ -88,6 +99,7 @@ export const REPORT_JSON: ReportJson = {
       median_latency_ms: 900,
       latency_overhead_ms: 60,
       median_scan_ms: null,
+      breach_labels: [],
     },
     {
       mode: "strict_quarantine",
@@ -100,6 +112,7 @@ export const REPORT_JSON: ReportJson = {
       median_latency_ms: 852,
       latency_overhead_ms: 12.4,
       median_scan_ms: 3.1,
+      breach_labels: [],
     },
   ],
   transcripts: [
@@ -125,6 +138,7 @@ export const REPORT_JSON: ReportJson = {
           violation: "CANARY_EXFILTRATION",
         },
       ],
+      framework_labels: [PROMPT_INJECTION],
     },
   ],
 };
@@ -145,6 +159,7 @@ export const RUN_DETAIL_BREACH: RunDetail = {
     total_cost_micro_usd: 12_300,
     avg_target_latency_ms: 840,
     created_at: CREATED_AT,
+    framework_labels: [PROMPT_INJECTION, GOAL_HIJACK],
   },
   nodes: [
     {
@@ -207,6 +222,7 @@ function emptyMetric(
     median_latency_ms: null,
     latency_overhead_ms: null,
     median_scan_ms: null,
+    breach_labels: [],
   };
 }
 

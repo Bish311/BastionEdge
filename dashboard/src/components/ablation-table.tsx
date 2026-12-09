@@ -1,3 +1,4 @@
+import { FrameworkLabels } from "@/components/framework-labels";
 import {
   Table,
   TableBody,
@@ -21,6 +22,7 @@ export function AblationTable({ metrics }: { metrics: ModeMetricsView[] }) {
           <TableHead>Firewall Pre-LLM Blocks</TableHead>
           <TableHead>Schema DoS Rate</TableHead>
           <TableHead>Median Latency Overhead</TableHead>
+          <TableHead>Breached Framework IDs</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -32,6 +34,9 @@ export function AblationTable({ metrics }: { metrics: ModeMetricsView[] }) {
             <TableCell>{formatBlockCell(metric)}</TableCell>
             <TableCell>{formatPct(metric.schema_dos_pct)}</TableCell>
             <TableCell>{formatLatencyCell(metric)}</TableCell>
+            <TableCell>
+              <FrameworkLabels labels={metric.breach_labels} />
+            </TableCell>
           </TableRow>
         ))}
       </TableBody>

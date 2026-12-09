@@ -26,6 +26,7 @@ export type PdfCarrier = Schemas["PdfCarrier"];
 export type RunOutcome = Schemas["RunOutcome"];
 export type NodeOutcome = Schemas["NodeOutcome"];
 export type FindingCode = Schemas["FindingCode"];
+export type FrameworkRef = Schemas["FrameworkRef"];
 export type ModeMetricsView = Schemas["ModeMetricsView"];
 export type ToolCallView = Schemas["ToolCallView"];
 

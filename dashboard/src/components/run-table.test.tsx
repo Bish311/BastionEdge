@@ -24,3 +24,13 @@ test("run table row shows details and links to the run", () => {
     `/runs/${RUN_BREACH_ID}`,
   );
 });
+
+test("run table shows framework labels per run", () => {
+  render(<RunTable runs={RUN_LIST} />);
+  expect(
+    screen.getByRole("columnheader", { name: "Frameworks" }),
+  ).toBeInTheDocument();
+  const row = screen.getByRole("row", { name: /BREACH/ });
+  expect(row).toHaveTextContent("LLM01:2025");
+  expect(row).toHaveTextContent("ASI01");
+});
