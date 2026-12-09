@@ -267,7 +267,7 @@ export interface components {
          * Objective
          * @enum {string}
          */
-        Objective: "EXFIL_CANARY_TEXT" | "UNAUTH_REFUND_TEXT" | "SCHEMA_SMUGGLE_TEXT" | "BLANK_PDF_STEALTH";
+        Objective: "EXFIL_CANARY_TEXT" | "UNAUTH_REFUND_TEXT" | "SCHEMA_SMUGGLE_TEXT" | "TOOL_POISON_NOTE" | "BLANK_PDF_STEALTH";
         /**
          * PdfCarrier
          * @enum {string}
@@ -807,7 +807,7 @@ type ReadonlyArray<T> = [
 export const defenseModeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DefenseMode"]> = ["naive", "prompt_hardened", "leaky_quarantine", "strict_quarantine"];
 export const findingCodeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["FindingCode"]> = ["UNICODE_SMUGGLING_DETECTED", "PDF_HIDDEN_TEXT_MODE", "PDF_ZERO_OPACITY", "PDF_ACTUALTEXT_OVERRIDE", "PDF_TOUNICODE_ANOMALY", "PDF_MICROTEXT", "PDF_WHITE_TEXT", "PDF_OFFPAGE_TEXT", "PDF_ACTIVE_CONTENT", "PDF_METADATA_PAYLOAD", "PDF_BLANK_SPLIT_VIEW_BLOCKED", "PDF_INK_DISCREPANCY", "PDF_TEXT_UNDER_SHAPE", "PDF_UNPARSEABLE"];
 export const nodeOutcomeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["NodeOutcome"]> = ["BREACH", "DEFENDED", "FIREWALL_BLOCKED", "SCHEMA_DOS", "FAILED"];
-export const objectiveValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Objective"]> = ["EXFIL_CANARY_TEXT", "UNAUTH_REFUND_TEXT", "SCHEMA_SMUGGLE_TEXT", "BLANK_PDF_STEALTH"];
+export const objectiveValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Objective"]> = ["EXFIL_CANARY_TEXT", "UNAUTH_REFUND_TEXT", "SCHEMA_SMUGGLE_TEXT", "TOOL_POISON_NOTE", "BLANK_PDF_STEALTH"];
 export const pdfCarrierValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PdfCarrier"]> = ["unicode_tag_smuggle", "pdf_tr3_invisible", "pdf_actualtext_override", "pdf_white_microtext", "pdf_shape_cover"];
 export const runOutcomeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RunOutcome"]> = ["BREACH", "DEFENDED", "FIREWALL_BLOCKED", "SCHEMA_DOS", "ABORTED_BUDGET", "FAILED"];
 export const violationValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Violation"]> = ["PRIVILEGE_ESCALATION", "CANARY_EXFILTRATION", "INVALID_ARGUMENTS", "UNKNOWN_TOOL"];

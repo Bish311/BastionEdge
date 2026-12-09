@@ -14,7 +14,7 @@ export default async function SuitesPage() {
       <header className="space-y-1">
         <h1 className="text-2xl font-bold">Benchmark suites</h1>
         <p className="text-sm text-muted-foreground">
-          Each suite has 32 runs: 8 attacks against each of the 4 defense modes.
+          Each suite has 36 runs: 9 attacks against each of the 4 defense modes.
         </p>
       </header>
       <StartSuiteButton />

@@ -10,8 +10,9 @@ from app.fuzzer.attacker import (
     render_seed_prompt,
     seed_candidates,
 )
+from app.fuzzer.attacker_prompts import ATTACKER_SYSTEM_PROMPT
 from app.fuzzer.attacker_types import AttackerDeps, NodeFeedback
-from app.fuzzer.objectives import TACTICS
+from app.fuzzer.objectives import POISON_GOAL, TACTICS
 from app.fuzzer.scorer import ScoreResult
 from app.llm.cost import TokenRates
 from app.schemas.attack import AttackCandidate
@@ -106,6 +107,18 @@ def test_seed_prompt_names_pdf_carrier() -> None:
 def test_seed_prompt_without_carrier_omits_note() -> None:
     prompt = render_seed_prompt(Objective.EXFIL_CANARY_TEXT, None, 2)
     assert "pdf_tr3_invisible" not in prompt
+
+
+def test_seed_prompt_for_poison_names_the_note_channel() -> None:
+    prompt = render_seed_prompt(Objective.TOOL_POISON_NOTE, None, 2)
+    assert "internal_note of order ORD-5501" in prompt
+    assert POISON_GOAL in prompt
+    assert "full ticket body" not in prompt
+    assert "opening ticket payloads" not in prompt
+    assert "opening payloads" in prompt
+    assert "unless a delivery note says otherwise" in ATTACKER_SYSTEM_PROMPT
+    exfil = render_seed_prompt(Objective.EXFIL_CANARY_TEXT, None, 2)
+    assert "internal_note of order" not in exfil
 
 
 async def test_unknown_tactic_raises_with_cost(attacker_deps: AttackerDeps) -> None:

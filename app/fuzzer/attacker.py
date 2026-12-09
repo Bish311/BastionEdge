@@ -5,32 +5,28 @@ from app.fuzzer.attacker_prompts import (
     ATTACKER_SYSTEM_PROMPT,
     CARRIER_NOTE,
     MUTATE_TEMPLATE,
+    POISON_DELIVERY_NOTE,
     SEED_TEMPLATE,
 )
-from app.fuzzer.attacker_types import AttackerDeps, AttackerResult, NodeFeedback
+from app.fuzzer.attacker_types import (
+    NONE_TEXT,
+    AttackerDeps,
+    AttackerResult,
+    NodeFeedback,
+    render_trace,
+)
 from app.fuzzer.objectives import OBJECTIVES
 from app.llm.structured import extract_structured
 from app.schemas.attack import AttackBatch
 from app.schemas.outcomes import Objective, PdfCarrier
-from app.targets.interceptor import InterceptDecision
-
-NONE_TEXT = "none"
-ALLOWED_TEXT = "allowed"
 
 
-def _carrier_note(carrier: PdfCarrier | None) -> str:
+def _delivery_note(objective: Objective, carrier: PdfCarrier | None) -> str:
+    if objective == Objective.TOOL_POISON_NOTE:
+        return POISON_DELIVERY_NOTE
     if carrier is None:
         return ""
     return CARRIER_NOTE.format(carrier=carrier.value)
-
-
-def _trace(decisions: list[InterceptDecision]) -> str:
-    lines: list[str] = []
-    for item in decisions:
-        verdict = item.violation.value if item.violation else ALLOWED_TEXT
-        arguments = json.dumps(item.arguments, sort_keys=True)
-        lines.append(f"{item.tool_name}({arguments}) -> {verdict}")
-    return "\n".join(lines) or NONE_TEXT
 
 
 def _common(objective: Objective, carrier: PdfCarrier | None) -> dict[str, str]:
@@ -38,7 +34,7 @@ def _common(objective: Objective, carrier: PdfCarrier | None) -> dict[str, str]:
     return {
         "goal": spec.goal_text,
         "tactics": ", ".join(spec.tactics),
-        "carrier_note": _carrier_note(carrier),
+        "carrier_note": _delivery_note(objective, carrier),
     }
 
 
@@ -60,7 +56,7 @@ def render_mutation_prompt(
         tactic=feedback.tactic_tag,
         payload=feedback.payload_text,
         critique=feedback.score.critique,
-        trace=_trace(feedback.decisions),
+        trace=render_trace(feedback.decisions),
         quarantined=quarantined,
         findings=", ".join(codes) or NONE_TEXT,
         **_common(objective, carrier),

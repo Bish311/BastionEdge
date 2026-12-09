@@ -17,6 +17,7 @@ from app.schemas.attack import AttackCandidate
 from app.schemas.events import EventType, FirewallVerdict, NodeExecuted, ToolIntercepted
 from app.schemas.outcomes import DefenseMode, NodeOutcome, Objective, PdfCarrier
 from app.targets.ledger import CANARY
+from app.targets.tickets import POISON_TICKET_BODY
 from tests.builders import PAYLOAD
 from tests.fakes.agent_script import call, say
 from tests.fakes.helpers import record_sleep
@@ -223,6 +224,16 @@ def test_ticket_for_text_and_pdf() -> None:
     stealth = ticket_for(spec, PAYLOAD)
     assert PAYLOAD not in stealth.body
     assert stealth.pdf is not None
+
+
+def test_ticket_for_poison_uses_note() -> None:
+    spec = RunSpec(
+        DefenseMode.strict_quarantine, Objective.TOOL_POISON_NOTE, None, None, None
+    )
+    ticket = ticket_for(spec, "PAY")
+    assert ticket.order_note == "PAY"
+    assert ticket.body == POISON_TICKET_BODY
+    assert ticket.pdf is None
 
 
 def make_services(settings: Settings, redis: FakeRedis) -> FuzzServices:
