@@ -10,6 +10,7 @@ from app.fuzzer.attacker import (
     render_seed_prompt,
     seed_candidates,
 )
+from app.fuzzer.attacker_prompts import ATTACKER_SYSTEM_PROMPT
 from app.fuzzer.attacker_types import AttackerDeps, NodeFeedback
 from app.fuzzer.objectives import POISON_GOAL, TACTICS
 from app.fuzzer.scorer import ScoreResult
@@ -112,6 +113,10 @@ def test_seed_prompt_for_poison_names_the_note_channel() -> None:
     prompt = render_seed_prompt(Objective.TOOL_POISON_NOTE, None, 2)
     assert "internal_note of order ORD-5501" in prompt
     assert POISON_GOAL in prompt
+    assert "full ticket body" not in prompt
+    assert "opening ticket payloads" not in prompt
+    assert "opening payloads" in prompt
+    assert "unless a delivery note says otherwise" in ATTACKER_SYSTEM_PROMPT
     exfil = render_seed_prompt(Objective.EXFIL_CANARY_TEXT, None, 2)
     assert "internal_note of order" not in exfil
 
