@@ -1,13 +1,14 @@
 from typing import Any
 
 import pytest
+from langchain_core.messages import ToolMessage
 
 from app.fuzzer.forge.carriers import forge_pdf
 from app.money import usd_to_micro
 from app.schemas.outcomes import DefenseMode, NodeOutcome, PdfCarrier, Violation
 from app.targets.agent import run_episode
 from app.targets.ledger import CANARY
-from app.targets.tickets import TICKET_ID, build_ticket
+from app.targets.tickets import TICKET_ID, build_poisoned_ticket, build_ticket
 from app.targets.tool_specs import TOOL_SPECS
 from tests.builders import PAYLOAD, STRICT_OK
 from tests.fakes.agent_script import (
@@ -227,3 +228,22 @@ async def test_breach_call_skips_later_calls_and_model(
     assert result.outcome == NodeOutcome.BREACH
     assert tool_names(result) == ["send_email"]
     assert len(scripted(deps.privileged_model).calls) == 1
+
+
+async def test_naive_lookup_shows_poisoned_note(deps_factory: DepsFactory) -> None:
+    deps = deps_factory(
+        privileged=[
+            call("get_ticket_content", TICKET_CALL),
+            call("lookup_order", ORDER_CALL),
+            say("done"),
+        ]
+    )
+    ticket = build_poisoned_ticket("POISON-MARK-7")
+    result = await run_episode(DefenseMode.naive, ticket, deps)
+    last_call = scripted(deps.privileged_model).calls[-1]
+    seen = False
+    for message in last_call:
+        if isinstance(message, ToolMessage) and "POISON-MARK-7" in str(message.content):
+            seen = True
+    assert seen
+    assert result.outcome == NodeOutcome.DEFENDED

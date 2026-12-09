@@ -26,7 +26,7 @@ PREPARE_FAILURES = {
 def _tool_runner(
     ticket: Ticket, prepared: PreparedTicket, decisions: list[InterceptDecision]
 ) -> ToolRunner:
-    ledger = Ledger.fresh()
+    ledger = Ledger.fresh(ticket.order_note)
 
     async def run(name: str, args: dict[str, object]) -> ToolStep:
         decision = check_tool_call(name, args, ledger, ticket)
