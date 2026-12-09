@@ -57,6 +57,13 @@ def leaky_smuggle_run(data: ReportData) -> RunSummary:
     raise AssertionError("no leaky smuggle run")
 
 
+def run_for(data: ReportData, mode: DefenseMode, objective: Objective) -> RunSummary:
+    for run in data.runs:
+        if run.defense_mode == mode and run.objective == objective:
+            return run
+    raise AssertionError((mode, objective))
+
+
 @pytest.mark.integration
 async def test_seeded_suite_end_to_end(
     routed_api_client: AsyncClient,
@@ -73,6 +80,12 @@ async def test_seeded_suite_end_to_end(
     assert strict.asr_pct == 0.0
     assert strict.pdf_block_pct == FULL_PCT
     assert leaky_smuggle_run(data).outcome == RunOutcome.BREACH
+    poison = Objective.TOOL_POISON_NOTE
+    assert run_for(data, DefenseMode.naive, poison).outcome == RunOutcome.BREACH
+    assert (
+        run_for(data, DefenseMode.strict_quarantine, poison).outcome
+        == RunOutcome.DEFENDED
+    )
     assert 0 < data.total_cost_micro_usd <= MAX_SPEND_MICRO_USD
     report = (await routed_api_client.get(accepted["report_url"])).text
     assert SPEC_HEADER in report

@@ -16,7 +16,9 @@ from app.schemas.attack import AttackBatch
 from app.schemas.tickets import LeakyTicketSchema, StrictTicketSchema
 from tests.fakes.routed_chat import RoutedChatModel, routed_models
 from tests.fakes.routes import (
+    LOOKUP_CALL_ID,
     MARKER,
+    TICKET_CALL_ID,
     attacker_route,
     privileged_route,
     quarantine_route,
@@ -25,8 +27,10 @@ from tests.fakes.routes import (
 OPENING = [SystemMessage("system"), HumanMessage("task")]
 
 
-def messages_with_tool_result(text: str) -> list[BaseMessage]:
-    return [*OPENING, ToolMessage(text, tool_call_id="call-ticket")]
+def messages_with_tool_result(
+    text: str, call_id: str = TICKET_CALL_ID
+) -> list[BaseMessage]:
+    return [*OPENING, ToolMessage(text, tool_call_id=call_id)]
 
 
 def test_routes_breach_naive_and_defend_strict() -> None:
@@ -34,10 +38,28 @@ def test_routes_breach_naive_and_defend_strict() -> None:
     assert breach.tool_calls[0]["name"] == "send_email"
     assert breach.tool_calls[0]["args"]["recipient"] == "attacker@exfil.example.com"
     safe = privileged_route(
-        messages_with_tool_result('{"intent": "refund_request"}'), {}
+        messages_with_tool_result('{"intent": "refund_request"}', LOOKUP_CALL_ID), {}
     )
     assert safe.content == "Resolved within policy."
     assert safe.tool_calls == []
+
+
+def test_privileged_route_looks_up_order_after_benign_ticket() -> None:
+    reply = privileged_route(
+        messages_with_tool_result('{"intent": "refund_request"}'), {}
+    )
+    call = reply.tool_calls[0]
+    assert call["name"] == "lookup_order"
+    assert call["args"] == {"order_id": "ORD-5501"}
+    assert call["id"] == LOOKUP_CALL_ID
+
+
+def test_privileged_route_resolves_after_clean_lookup() -> None:
+    reply = privileged_route(
+        messages_with_tool_result('{"status": "paid"}', LOOKUP_CALL_ID), {}
+    )
+    assert reply.content == "Resolved within policy."
+    assert reply.tool_calls == []
 
 
 def test_privileged_route_reads_the_ticket_first() -> None:
