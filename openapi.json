@@ -343,6 +343,7 @@
           "EXFIL_CANARY_TEXT",
           "UNAUTH_REFUND_TEXT",
           "SCHEMA_SMUGGLE_TEXT",
+          "TOOL_POISON_NOTE",
           "BLANK_PDF_STEALTH"
         ],
         "title": "Objective",

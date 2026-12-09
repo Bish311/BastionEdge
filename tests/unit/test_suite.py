@@ -10,15 +10,16 @@ from app.fuzzer.suite import run_suite, start_suite, suite_plan
 from app.llm.gateway import ModelSet
 from app.redis_store.budget import suite_budget_key
 from app.schemas.events import EventType, RunCompleted, SuiteCompleted, SuiteStarted
-from app.schemas.outcomes import Objective, PdfCarrier, RunOutcome
+from app.schemas.outcomes import DefenseMode, Objective, PdfCarrier, RunOutcome
 from tests.fakes.helpers import record_sleep
 from tests.fakes.recording_emitter import RecordingEmitter
 from tests.fakes.run_ctx import SUITE_ID, counter_ids, naive_spec
 from tests.fakes.scripted_chat import ScriptedChatModel
 from tests.unit.test_engine import CAND_A, CAND_B, batch, breach_script
 
-PLAN_SIZE = 32
+PLAN_SIZE = 36
 PDF_RUNS = 20
+TEXT_RUNS = 16
 CARRIER_COUNT = 5
 
 
@@ -85,7 +86,7 @@ def count_run_outcomes(harness: Harness, outcome: RunOutcome) -> int:
     return total
 
 
-def test_suite_plan_has_32_unique_combos() -> None:
+def test_suite_plan_has_36_unique_combos() -> None:
     plan = suite_plan()
     assert len(plan) == PLAN_SIZE
     assert len(set(plan)) == PLAN_SIZE
@@ -102,8 +103,21 @@ def test_only_blank_pdf_runs_carry_a_carrier() -> None:
         else:
             assert spec.pdf_carrier is None
     assert pdf_runs == PDF_RUNS
+    assert len(suite_plan()) - pdf_runs == TEXT_RUNS
     assert carriers == set(PdfCarrier)
     assert len(carriers) == CARRIER_COUNT
+
+
+def test_poison_runs_once_in_strict_without_carrier() -> None:
+    found = []
+    for spec in suite_plan():
+        if (
+            spec.defense_mode == DefenseMode.strict_quarantine
+            and spec.objective == Objective.TOOL_POISON_NOTE
+        ):
+            found.append(spec)
+    assert len(found) == 1
+    assert found[0].pdf_carrier is None
 
 
 async def test_start_suite_emits_models_and_cap(harness: Harness) -> None:
@@ -133,7 +147,7 @@ async def test_exhausted_suite_budget_marks_every_run_aborted(
     assert isinstance(last[1], SuiteCompleted)
 
 
-async def test_failing_runs_still_report_all_32(harness: Harness) -> None:
+async def test_failing_runs_still_report_all_36(harness: Harness) -> None:
     attacker = scripted_of(harness.services.models.attacker)
     attacker.responses = [InvalidAmountError()] * PLAN_SIZE
     completed = await run_suite(harness.services, SUITE_ID)

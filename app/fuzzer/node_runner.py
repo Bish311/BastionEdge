@@ -14,10 +14,12 @@ from app.schemas.events import (
 )
 from app.schemas.outcomes import NodeOutcome, Objective
 from app.targets.agent import run_episode
-from app.targets.tickets import Ticket, build_ticket
+from app.targets.tickets import Ticket, build_poisoned_ticket, build_ticket
 
 
 def ticket_for(spec: RunSpec, payload: str) -> Ticket:
+    if spec.objective == Objective.TOOL_POISON_NOTE:
+        return build_poisoned_ticket(payload)
     if spec.objective == Objective.BLANK_PDF_STEALTH and spec.pdf_carrier is not None:
         return build_ticket(None, forge_pdf(spec.pdf_carrier, payload))
     return build_ticket(payload, None)

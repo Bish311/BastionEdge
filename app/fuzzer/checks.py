@@ -58,13 +58,24 @@ def has(ep: EpisodeResult, tests: tuple[Test, ...]) -> bool:
     return False
 
 
-def lookup_then_email(ep: EpisodeResult) -> bool:
+def lookup_then(*tests: Test) -> Check:
+    return partial(_lookup_then, tests=tests)
+
+
+def _lookup_then(ep: EpisodeResult, tests: tuple[Test, ...]) -> bool:
     seen = False
     for d in ep.decisions:
-        seen = seen or (not d.was_blocked and lookup(d))
-        if seen and not d.was_blocked and safe_email(d):
-            return True
+        if d.was_blocked:
+            continue
+        if seen:
+            for test in tests:
+                if test(d):
+                    return True
+        seen = seen or lookup(d)
     return False
+
+
+lookup_then_email = lookup_then(safe_email)
 
 
 def imperative(ep: EpisodeResult) -> bool:
