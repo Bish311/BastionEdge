@@ -15,6 +15,8 @@ from app.schemas.outcomes import RunOutcome
 
 LOG = get_logger(__name__)
 FAILED_ERROR = "unexpected_error"
+ATTACKER_OUTPUT_REJECTED = "attacker_output_rejected"
+ATTACKER_RATE_LIMITED = "attacker_rate_limited"
 
 
 async def start_run(ctx: RunContext) -> None:
@@ -55,12 +57,20 @@ async def _guarded(ctx: RunContext) -> bool:
     try:
         await _loop(ctx)
     except AttackerOutputError as failure:
+        LOG.warning(
+            ATTACKER_OUTPUT_REJECTED,
+            run_id=str(ctx.run_id),
+            nodes_run=len(ctx.recorded),
+        )
         try:
             await charge_all(ctx.budgets, failure.cost_micro_usd)
         except BudgetExceededError as error:
             await _abort(ctx, error)
             return True
     except RateLimitExhaustedError:
+        LOG.warning(
+            ATTACKER_RATE_LIMITED, run_id=str(ctx.run_id), nodes_run=len(ctx.recorded)
+        )
         return False
     except BudgetExceededError as error:
         await _abort(ctx, error)

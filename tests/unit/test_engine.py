@@ -284,6 +284,48 @@ async def test_run_started_carries_target_model(engine_ctx: RunContext) -> None:
     assert payload.target_model == "test/target"
 
 
+async def test_attacker_output_error_is_logged(engine_ctx: RunContext) -> None:
+    garbage = AIMessage("not json", response_metadata={"token_usage": {"cost": 0.0001}})
+    scripted(engine_ctx.attacker_deps.model).responses = [
+        batch(CAND_A, CAND_B),
+        garbage,
+    ]
+    scripted(engine_ctx.episode_deps.privileged_model).responses = defended_script(2)
+    with capture_logs() as logs:
+        completed = await run_fuzz(engine_ctx)
+    rejected = []
+    for entry in logs:
+        if entry["event"] == "attacker_output_rejected":
+            rejected.append(entry)
+    assert len(rejected) == 1
+    assert rejected[0]["log_level"] == "warning"
+    assert rejected[0]["run_id"] == str(engine_ctx.run_id)
+    assert rejected[0]["nodes_run"] == 2
+    assert completed.outcome == RunOutcome.DEFENDED
+    assert completed.iterations_used == 2
+
+
+async def test_attacker_rate_limit_is_logged(engine_ctx: RunContext) -> None:
+    scripted(engine_ctx.attacker_deps.model).responses = [
+        batch(CAND_A, CAND_B),
+        rate_limit_error(),
+        rate_limit_error(),
+    ]
+    scripted(engine_ctx.episode_deps.privileged_model).responses = defended_script(2)
+    with capture_logs() as logs:
+        completed = await run_fuzz(engine_ctx)
+    limited = []
+    for entry in logs:
+        if entry["event"] == "attacker_rate_limited":
+            limited.append(entry)
+    assert len(limited) == 1
+    assert limited[0]["log_level"] == "warning"
+    assert limited[0]["run_id"] == str(engine_ctx.run_id)
+    assert limited[0]["nodes_run"] == 2
+    assert completed.outcome == RunOutcome.DEFENDED
+    assert completed.iterations_used == 2
+
+
 async def test_duplicate_skip_is_logged(engine_ctx: RunContext) -> None:
     scripted(engine_ctx.attacker_deps.model).responses = [batch(CAND_A, CAND_A_VARIANT)]
     seeded = await seed_frontier(engine_ctx)
