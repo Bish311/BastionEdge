@@ -1,7 +1,8 @@
 import asyncio
 
 from app.errors import AttackerOutputError, BudgetExceededError, RateLimitExhaustedError
-from app.fuzzer.beam import ScoredNode, select_top
+from app.fuzzer.beam import select_top
+from app.fuzzer.collect import collect_scored
 from app.fuzzer.context import charge_all
 from app.fuzzer.frontier import drop_duplicates, expand_frontier, seed_frontier
 from app.fuzzer.node_runner import run_node
@@ -14,6 +15,8 @@ from app.schemas.outcomes import RunOutcome
 
 LOG = get_logger(__name__)
 FAILED_ERROR = "unexpected_error"
+ATTACKER_OUTPUT_REJECTED = "attacker_output_rejected"
+ATTACKER_RATE_LIMITED = "attacker_rate_limited"
 
 
 async def start_run(ctx: RunContext) -> None:
@@ -29,24 +32,6 @@ async def start_run(ctx: RunContext) -> None:
     await ctx.emitter.emit(EventType.run_started, started)
 
 
-def _collect(results: list[ScoredNode | None | BaseException]) -> list[ScoredNode]:
-    scored: list[ScoredNode] = []
-    budget: BudgetExceededError | None = None
-    other: BaseException | None = None
-    for item in results:
-        if isinstance(item, BudgetExceededError):
-            budget = budget or item
-        elif isinstance(item, BaseException):
-            other = other or item
-        elif item is not None:
-            scored.append(item)
-    if budget is not None:
-        raise budget
-    if other is not None:
-        raise other
-    return scored
-
-
 async def _loop(ctx: RunContext) -> None:
     frontier = await seed_frontier(ctx)
     for depth in range(ctx.max_depth):
@@ -56,7 +41,7 @@ async def _loop(ctx: RunContext) -> None:
         tasks = []
         for node in frontier:
             tasks.append(run_node(node, ctx))
-        scored = _collect(await asyncio.gather(*tasks, return_exceptions=True))
+        scored = collect_scored(await asyncio.gather(*tasks, return_exceptions=True))
         if ctx.stop.is_set() or depth == ctx.max_depth - 1:
             return
         frontier = await expand_frontier(select_top(scored, ctx.beam_width), ctx)
@@ -72,12 +57,20 @@ async def _guarded(ctx: RunContext) -> bool:
     try:
         await _loop(ctx)
     except AttackerOutputError as failure:
+        LOG.warning(
+            ATTACKER_OUTPUT_REJECTED,
+            run_id=str(ctx.run_id),
+            nodes_run=len(ctx.recorded),
+        )
         try:
             await charge_all(ctx.budgets, failure.cost_micro_usd)
         except BudgetExceededError as error:
             await _abort(ctx, error)
             return True
     except RateLimitExhaustedError:
+        LOG.warning(
+            ATTACKER_RATE_LIMITED, run_id=str(ctx.run_id), nodes_run=len(ctx.recorded)
+        )
         return False
     except BudgetExceededError as error:
         await _abort(ctx, error)
