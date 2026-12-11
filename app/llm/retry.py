@@ -11,9 +11,8 @@ from app.log_setup import get_logger
 LOG = get_logger(__name__)
 PROVIDER_ERROR = "provider_error"
 
-BACKOFF_BASE_SECONDS = 1.0
-BACKOFF_FACTOR = 2.0
-RETRYABLE_SERVER_STATUSES: tuple[int, ...] = (502, 503, 504)
+RETRY_DELAY_SECONDS = 5.0
+RETRYABLE_SERVER_STATUSES: tuple[int, ...] = (503,)
 
 
 async def invoke_with_backoff(
@@ -34,7 +33,7 @@ async def invoke_with_backoff(
         except openai.InternalServerError as exc:
             if exc.status_code not in RETRYABLE_SERVER_STATUSES or attempt >= retries:
                 raise
-        await sleep(BACKOFF_BASE_SECONDS * BACKOFF_FACTOR**attempt)
+        await sleep(RETRY_DELAY_SECONDS)
         attempt += 1
 
 
