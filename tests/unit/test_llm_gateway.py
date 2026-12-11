@@ -112,27 +112,28 @@ async def test_rate_limit_exhausted_raises_after_three_retries() -> None:
     assert sleeps == [5.0, 15.0, 30.0]
 
 
-async def test_503_retries_three_times_with_growing_delays() -> None:
+@pytest.mark.parametrize("status", [502, 503, 504])
+async def test_retryable_server_errors_retry_three_times(status: int) -> None:
     sleeps: list[float] = []
-    failures = [server_error(503)] * 3
+    failures = [server_error(status)] * 3
     model = ScriptedChatModel(responses=[*failures, AIMessage("ok")])
     result = await invoke_with_backoff(model, [], 3, record_sleep(sleeps))
     assert result.content == "ok"
     assert sleeps == [5.0, 15.0, 30.0]
 
 
-async def test_503_exhausted_reraises_provider_error() -> None:
+@pytest.mark.parametrize("status", [502, 503, 504])
+async def test_retryable_server_errors_exhausted_reraise(status: int) -> None:
     sleeps: list[float] = []
-    model = ScriptedChatModel(responses=[server_error(503)] * 4)
+    model = ScriptedChatModel(responses=[server_error(status)] * 4)
     with pytest.raises(openai.InternalServerError):
         await invoke_with_backoff(model, [], 3, record_sleep(sleeps))
     assert sleeps == [5.0, 15.0, 30.0]
 
 
-@pytest.mark.parametrize("status", [500, 502, 504])
-async def test_other_server_errors_are_not_retried(status: int) -> None:
+async def test_500_is_not_retried() -> None:
     sleeps: list[float] = []
-    model = ScriptedChatModel(responses=[server_error(status), AIMessage("ok")])
+    model = ScriptedChatModel(responses=[server_error(500), AIMessage("ok")])
     with pytest.raises(openai.InternalServerError):
         await invoke_with_backoff(model, [], 3, record_sleep(sleeps))
     assert sleeps == []
@@ -169,10 +170,18 @@ async def test_guarded_reply_flags_exhausted_503_as_errored() -> None:
     assert ("provider_error", "InternalServerError") in events
 
 
-async def test_guarded_reply_flags_502_as_errored_without_sleep() -> None:
+async def test_guarded_reply_flags_exhausted_502_as_errored() -> None:
     sleeps: list[float] = []
-    model = ScriptedChatModel(responses=[server_error(502), AIMessage("ok")])
-    result = await guarded_reply(model, [], 1, record_sleep(sleeps))
+    model = ScriptedChatModel(responses=[server_error(502)] * 4)
+    result = await guarded_reply(model, [], 3, record_sleep(sleeps))
+    assert result == {"errored": True}
+    assert sleeps == [5.0, 15.0, 30.0]
+
+
+async def test_guarded_reply_flags_500_as_errored_without_sleep() -> None:
+    sleeps: list[float] = []
+    model = ScriptedChatModel(responses=[server_error(500), AIMessage("ok")])
+    result = await guarded_reply(model, [], 3, record_sleep(sleeps))
     assert result == {"errored": True}
     assert sleeps == []
 

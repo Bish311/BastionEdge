@@ -12,7 +12,7 @@ LOG = get_logger(__name__)
 PROVIDER_ERROR = "provider_error"
 
 RETRY_DELAYS_SECONDS: tuple[float, ...] = (5.0, 15.0, 30.0)
-RETRYABLE_SERVER_STATUSES: tuple[int, ...] = (503,)
+RETRYABLE_SERVER_STATUSES: tuple[int, ...] = (502, 503, 504)
 
 
 async def invoke_with_backoff(
