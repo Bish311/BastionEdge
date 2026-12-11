@@ -33,7 +33,7 @@ def test_settings_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
     assert settings.max_suite_cost_micro_usd == 1_000_000
     assert settings.max_run_cost_micro_usd == 50_000
     assert settings.beam_width == 2
-    assert settings.rate_limit_retries == 1
+    assert settings.rate_limit_retries == 3
     assert settings.openrouter_api_key.get_secret_value() == "k"
 
 

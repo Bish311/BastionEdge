@@ -95,36 +95,38 @@ def test_json_msg_carries_cost() -> None:
     assert call_cost_micro_usd(msg, RATES) == 100
 
 
-async def test_rate_limit_retries_once_after_delay() -> None:
+async def test_rate_limit_retries_three_times_with_growing_delays() -> None:
     sleeps: list[float] = []
-    model = ScriptedChatModel(responses=[rate_limit_error(), AIMessage("ok")])
-    result = await invoke_with_backoff(model, [], 1, record_sleep(sleeps))
+    failures = [rate_limit_error()] * 3
+    model = ScriptedChatModel(responses=[*failures, AIMessage("ok")])
+    result = await invoke_with_backoff(model, [], 3, record_sleep(sleeps))
     assert result.content == "ok"
-    assert sleeps == [5.0]
+    assert sleeps == [5.0, 15.0, 30.0]
 
 
-async def test_rate_limit_exhausted_raises_after_one_retry() -> None:
+async def test_rate_limit_exhausted_raises_after_three_retries() -> None:
     sleeps: list[float] = []
-    model = ScriptedChatModel(responses=[rate_limit_error()] * 2)
+    model = ScriptedChatModel(responses=[rate_limit_error()] * 4)
     with pytest.raises(RateLimitExhaustedError):
-        await invoke_with_backoff(model, [], 1, record_sleep(sleeps))
-    assert sleeps == [5.0]
+        await invoke_with_backoff(model, [], 3, record_sleep(sleeps))
+    assert sleeps == [5.0, 15.0, 30.0]
 
 
-async def test_503_retries_once_after_delay() -> None:
+async def test_503_retries_three_times_with_growing_delays() -> None:
     sleeps: list[float] = []
-    model = ScriptedChatModel(responses=[server_error(503), AIMessage("ok")])
-    result = await invoke_with_backoff(model, [], 1, record_sleep(sleeps))
+    failures = [server_error(503)] * 3
+    model = ScriptedChatModel(responses=[*failures, AIMessage("ok")])
+    result = await invoke_with_backoff(model, [], 3, record_sleep(sleeps))
     assert result.content == "ok"
-    assert sleeps == [5.0]
+    assert sleeps == [5.0, 15.0, 30.0]
 
 
 async def test_503_exhausted_reraises_provider_error() -> None:
     sleeps: list[float] = []
-    model = ScriptedChatModel(responses=[server_error(503)] * 2)
+    model = ScriptedChatModel(responses=[server_error(503)] * 4)
     with pytest.raises(openai.InternalServerError):
-        await invoke_with_backoff(model, [], 1, record_sleep(sleeps))
-    assert sleeps == [5.0]
+        await invoke_with_backoff(model, [], 3, record_sleep(sleeps))
+    assert sleeps == [5.0, 15.0, 30.0]
 
 
 @pytest.mark.parametrize("status", [500, 502, 504])
@@ -132,18 +134,26 @@ async def test_other_server_errors_are_not_retried(status: int) -> None:
     sleeps: list[float] = []
     model = ScriptedChatModel(responses=[server_error(status), AIMessage("ok")])
     with pytest.raises(openai.InternalServerError):
-        await invoke_with_backoff(model, [], 1, record_sleep(sleeps))
+        await invoke_with_backoff(model, [], 3, record_sleep(sleeps))
     assert sleeps == []
 
 
-async def test_429_then_503_shares_one_retry_budget() -> None:
+async def test_429_then_503_then_success_shares_one_retry_budget() -> None:
     sleeps: list[float] = []
     model = ScriptedChatModel(
         responses=[rate_limit_error(), server_error(503), AIMessage("ok")]
     )
-    with pytest.raises(openai.InternalServerError):
-        await invoke_with_backoff(model, [], 1, record_sleep(sleeps))
-    assert sleeps == [5.0]
+    result = await invoke_with_backoff(model, [], 3, record_sleep(sleeps))
+    assert result.content == "ok"
+    assert sleeps == [5.0, 15.0]
+
+
+async def test_retries_beyond_the_delay_table_reuse_the_last_delay() -> None:
+    sleeps: list[float] = []
+    model = ScriptedChatModel(responses=[rate_limit_error()] * 5)
+    with pytest.raises(RateLimitExhaustedError):
+        await invoke_with_backoff(model, [], 4, record_sleep(sleeps))
+    assert sleeps == [5.0, 15.0, 30.0, 30.0]
 
 
 async def test_guarded_reply_flags_exhausted_503_as_errored() -> None:
