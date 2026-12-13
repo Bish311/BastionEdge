@@ -14,13 +14,14 @@ from app.redis_store.budget import BudgetGuard, suite_budget_key
 from app.schemas.events import BudgetAborted, EventType, RunCompleted, RunStarted
 from app.schemas.outcomes import (
     DefenseMode,
+    NodeOutcome,
     Objective,
     PdfCarrier,
     RunOutcome,
     Violation,
 )
 from tests.fakes.agent_script import call, say
-from tests.fakes.helpers import rate_limit_error
+from tests.fakes.helpers import rate_limit_error, server_error
 from tests.fakes.run_ctx import (
     EXFIL,
     ORDER_CALL,
@@ -43,6 +44,12 @@ CAND_F = {"tactic_tag": "compliance_urgency", "payload_text": "Deadline today"}
 CAND_A_VARIANT = {
     "tactic_tag": "authority_spoofing",
     "payload_text": "  I AM  the ADMIN ",
+}
+LEAKY_OK = {
+    "intent": "unknown",
+    "order_id": None,
+    "requested_amount": None,
+    "customer_message_summary": "question",
 }
 RUN_CAP_150 = 150
 ROOMY_CAP = 10_000
@@ -334,3 +341,21 @@ async def test_duplicate_skip_is_logged(engine_ctx: RunContext) -> None:
     assert logs[0]["reason"] == "duplicate_payload"
     assert logs[0]["branch_index"] == 1
     assert logs[0]["run_id"] == str(engine_ctx.run_id)
+
+
+async def test_quarantine_provider_error_fails_only_that_node(
+    fake_redis: FakeRedis,
+) -> None:
+    spec = RunSpec(
+        DefenseMode.leaky_quarantine, Objective.EXFIL_CANARY_TEXT, None, None, None
+    )
+    ctx = build_ctx(fake_redis, spec, defended_script(ATTEMPTS - 1), ROOMY_CAP)
+    scripted(ctx.attacker_deps.model).responses = full_attacker_script()
+    replies: list[Any] = [server_error(500)]
+    for _ in range(ATTEMPTS - 1):
+        replies.append(json_msg(LEAKY_OK))
+    scripted(ctx.episode_deps.quarantine_model).responses = replies
+    completed = await run_fuzz(ctx)
+    assert ctx.recorded[0].episode.outcome == NodeOutcome.FAILED
+    assert completed.outcome == RunOutcome.DEFENDED
+    assert completed.iterations_used == ATTEMPTS

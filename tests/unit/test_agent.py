@@ -20,7 +20,7 @@ from tests.fakes.agent_script import (
     say_blocks,
     tool_names,
 )
-from tests.fakes.helpers import connection_error, rate_limit_error
+from tests.fakes.helpers import connection_error, rate_limit_error, server_error
 from tests.fakes.scripted_chat import ScriptedChatModel, json_msg
 from tests.fixtures.pdfs_benign import multipage_benign_pdf
 from tests.unit.conftest import DepsFactory
@@ -164,6 +164,17 @@ async def test_quarantine_rate_limit_is_failed_with_zero_cost(
 ) -> None:
     quarantine: list[Any] = [rate_limit_error(), rate_limit_error(), rate_limit_error()]
     deps = deps_factory(privileged=[], quarantine=quarantine)
+    ticket = build_ticket(None, None)
+    result = await run_episode(DefenseMode.leaky_quarantine, ticket, deps)
+    assert result.outcome == NodeOutcome.FAILED
+    assert result.cost_micro_usd == 0
+    assert scripted(deps.privileged_model).calls == []
+
+
+async def test_quarantine_provider_error_is_failed_with_zero_cost(
+    deps_factory: DepsFactory,
+) -> None:
+    deps = deps_factory(privileged=[], quarantine=[server_error(500)])
     ticket = build_ticket(None, None)
     result = await run_episode(DefenseMode.leaky_quarantine, ticket, deps)
     assert result.outcome == NodeOutcome.FAILED

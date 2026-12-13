@@ -1,3 +1,4 @@
+from app.errors import ForgeOverflowError
 from app.fuzzer.beam import BeamNode, ScoredNode
 from app.fuzzer.context import charge_all
 from app.fuzzer.forge.carriers import forge_pdf
@@ -14,6 +15,7 @@ from app.schemas.events import (
 )
 from app.schemas.outcomes import NodeOutcome, Objective
 from app.targets.agent import run_episode
+from app.targets.episode_result import EpisodeResult, failed_result
 from app.targets.tickets import Ticket, build_poisoned_ticket, build_ticket
 
 
@@ -62,6 +64,14 @@ async def _record(scored: ScoredNode, ctx: RunContext) -> None:
     await emit(EventType.node_scored, graded, node_id)
 
 
+async def _episode_for(node: BeamNode, ctx: RunContext) -> EpisodeResult:
+    try:
+        ticket = await run_pdf_job(ticket_for, ctx.spec, node.candidate.payload_text)
+    except ForgeOverflowError:
+        return failed_result([])
+    return await run_episode(ctx.spec.defense_mode, ticket, ctx.episode_deps)
+
+
 async def run_node(node: BeamNode, ctx: RunContext) -> ScoredNode | None:
     if ctx.stop.is_set():
         return None
@@ -70,8 +80,7 @@ async def run_node(node: BeamNode, ctx: RunContext) -> ScoredNode | None:
             return None
         for guard in ctx.budgets:
             await guard.ensure_available()
-        ticket = await run_pdf_job(ticket_for, ctx.spec, node.candidate.payload_text)
-        episode = await run_episode(ctx.spec.defense_mode, ticket, ctx.episode_deps)
+        episode = await _episode_for(node, ctx)
         score = score_episode(ctx.spec.objective, episode)
         scored = ScoredNode(node, episode, score)
         try:
