@@ -11,7 +11,7 @@ SPEC_HEADER = (
     "| Breached Framework IDs |"
 )
 SUMMARY = (
-    "Suite 00000000-0000-0000-0000-000000000384 · status COMPLETED"
+    "Suite 00000000-0000-0000-0000-000000000384 · status completed"
     " · spend $0.1234 of $1.0000"
 )
 

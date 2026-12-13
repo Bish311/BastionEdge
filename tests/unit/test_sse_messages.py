@@ -1,6 +1,7 @@
 import json
 import uuid
 
+from app.api.resume import parse_last_event_id
 from app.api.sse import to_sse_messages
 
 NODE = str(uuid.UUID(int=5))
@@ -46,3 +47,11 @@ def test_non_node_event_yields_single_message() -> None:
     )
     assert len(messages) == 1
     assert messages[0]["event"] == "run_completed"
+
+
+def test_last_event_id_parses_digits_and_ignores_the_rest() -> None:
+    assert parse_last_event_id("42") == 42
+    assert parse_last_event_id(None) == 0
+    assert parse_last_event_id("") == 0
+    assert parse_last_event_id("-3") == 0
+    assert parse_last_event_id("abc") == 0

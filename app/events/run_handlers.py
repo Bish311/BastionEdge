@@ -9,8 +9,8 @@ from app.schemas.events import (
     SuiteCompleted,
     SuiteStarted,
 )
+from app.schemas.outcomes import SuiteStatus
 
-STATUS_RUNNING = "RUNNING"
 INITIAL_COUNT = 0
 
 
@@ -24,7 +24,7 @@ async def on_suite_started(session: AsyncSession, event: StoredEvent) -> None:
             quarantine_model=payload.quarantine_model,
             max_budget_micro_usd=payload.max_budget_micro_usd,
             total_cost_micro_usd=INITIAL_COUNT,
-            status=STATUS_RUNNING,
+            status=SuiteStatus.RUNNING.value,
             created_at=event.occurred_at,
         )
     )
@@ -67,6 +67,19 @@ async def on_run_completed(session: AsyncSession, event: StoredEvent) -> None:
             iterations_used=payload.iterations_used,
             total_cost_micro_usd=payload.total_cost_micro_usd,
             avg_target_latency_ms=payload.avg_target_latency_ms,
+        )
+    )
+    if event.suite_id is None:
+        return
+    await session.execute(
+        update(BenchmarkSuite)
+        .where(
+            BenchmarkSuite.id == event.suite_id,
+            BenchmarkSuite.status == SuiteStatus.RUNNING.value,
+        )
+        .values(
+            total_cost_micro_usd=BenchmarkSuite.total_cost_micro_usd
+            + payload.total_cost_micro_usd
         )
     )
 

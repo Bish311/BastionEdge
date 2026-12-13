@@ -6,11 +6,15 @@ from app.fuzzer.run_types import FuzzServices, RunContext, RunSpec
 from app.log_setup import get_logger
 from app.redis_store.budget import BudgetGuard, suite_budget_key
 from app.schemas.events import EventType, RunCompleted, SuiteCompleted, SuiteStarted
-from app.schemas.outcomes import DefenseMode, Objective, PdfCarrier, RunOutcome
+from app.schemas.outcomes import (
+    DefenseMode,
+    Objective,
+    PdfCarrier,
+    RunOutcome,
+    SuiteStatus,
+)
 
 LOG = get_logger(__name__)
-STATUS_COMPLETED = "completed"
-STATUS_ABORTED = "aborted_budget"
 
 
 def suite_plan() -> list[RunSpec]:
@@ -67,8 +71,8 @@ async def run_suite(services: FuzzServices, suite_id: UUID) -> SuiteCompleted:
         else:
             await _guarded_run(ctx)
     spent = await guard.spent()
-    status = STATUS_ABORTED if spent >= limit else STATUS_COMPLETED
-    completed = SuiteCompleted(total_cost_micro_usd=spent, status=status)
+    status = SuiteStatus.aborted_budget if spent >= limit else SuiteStatus.completed
+    completed = SuiteCompleted(total_cost_micro_usd=spent, status=status.value)
     emitter = services.emitter_factory(suite_id, None)
     await emitter.emit(EventType.suite_completed, completed)
     return completed

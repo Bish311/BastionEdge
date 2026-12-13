@@ -177,9 +177,9 @@ async def test_suite_completed_updates_and_noop_events_change_nothing(
     done = NewEvent(
         event_type=EventType.suite_completed,
         suite_id=SUITE_ID,
-        payload=SuiteCompleted(total_cost_micro_usd=777, status="COMPLETED"),
+        payload=SuiteCompleted(total_cost_micro_usd=777, status="completed"),
     )
     await apply_all(store, [done])
     suite = (await snapshot_projections(session_factory))["benchmark_suites"][0]
-    assert suite["status"] == "COMPLETED"
+    assert suite["status"] == "completed"
     assert suite["total_cost_micro_usd"] == 777

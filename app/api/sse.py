@@ -39,6 +39,8 @@ async def _replay(
     last_id = after
     for stored in await store.read_run(run_id):
         if stored.id <= after:
+            if stored.id == after and stored.event_type == EventType.run_completed:
+                return messages, after, True
             continue
         last_id = stored.id
         messages.extend(to_sse_messages(stored_to_event(stored)))
@@ -47,16 +49,33 @@ async def _replay(
     return messages, last_id, False
 
 
+async def _replay_from_start_if_unknown(
+    store: EventStore, run_id: UUID, after: int
+) -> tuple[list[dict[str, str]], int, bool]:
+    messages, last_id, done = await _replay(store, run_id, 0)
+    if last_id < after:
+        return messages, last_id, done
+    return [], after, False
+
+
 def _may_still_emit(tasks: TaskRegistry, run_id: UUID) -> bool:
     return tasks.is_running(f"{RUN_PREFIX}{run_id}") or tasks.is_running(SUITE_PREFIX)
 
 
 async def run_event_stream(
-    run_id: UUID, store: EventStore, bus: RunEventBus, tasks: TaskRegistry
+    run_id: UUID,
+    store: EventStore,
+    bus: RunEventBus,
+    tasks: TaskRegistry,
+    after: int = 0,
 ) -> AsyncIterator[dict[str, str]]:
     subscription = await bus.subscribe(run_id)
     try:
-        messages, last_id, done = await _replay(store, run_id, 0)
+        messages, last_id, done = await _replay(store, run_id, after)
+        if not messages and not done:
+            messages, last_id, done = await _replay_from_start_if_unknown(
+                store, run_id, after
+            )
         for message in messages:
             yield message
         if done:

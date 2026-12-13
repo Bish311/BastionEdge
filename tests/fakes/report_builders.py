@@ -33,7 +33,7 @@ def report_data(
 ) -> ReportData:
     return ReportData(
         suite_id=SUITE,
-        status="COMPLETED",
+        status="completed",
         total_cost_micro_usd=TOTAL_MICRO,
         max_budget_micro_usd=BUDGET_MICRO,
         created_at=CREATED,

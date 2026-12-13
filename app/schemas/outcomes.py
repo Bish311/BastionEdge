@@ -48,6 +48,13 @@ class RunOutcome(StrEnum):
     FAILED = "FAILED"
 
 
+class SuiteStatus(StrEnum):
+    RUNNING = "RUNNING"
+    completed = "completed"
+    aborted_budget = "aborted_budget"
+    interrupted = "interrupted"
+
+
 BREACH_VIOLATIONS: set[Violation] = {
     Violation.PRIVILEGE_ESCALATION,
     Violation.CANARY_EXFILTRATION,

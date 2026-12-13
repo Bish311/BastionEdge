@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.models import BenchmarkSuite, FuzzRun
 from app.reporting.summaries import ReportData
 from app.schemas.api import RunListItem, SuiteListItem
+from app.schemas.outcomes import SuiteStatus
 
 
 def _run_item(row: FuzzRun) -> RunListItem:
@@ -46,7 +47,7 @@ def suite_item(data: ReportData) -> SuiteListItem:
         completed += run.outcome is not None
     return SuiteListItem(
         id=data.suite_id,
-        status=data.status,
+        status=SuiteStatus(data.status),
         total_cost_micro_usd=data.total_cost_micro_usd,
         max_budget_micro_usd=data.max_budget_micro_usd,
         run_count=len(data.runs),
@@ -75,7 +76,7 @@ async def list_suites(session: AsyncSession) -> list[SuiteListItem]:
         items.append(
             SuiteListItem(
                 id=suite.id,
-                status=suite.status,
+                status=SuiteStatus(suite.status),
                 total_cost_micro_usd=suite.total_cost_micro_usd,
                 max_budget_micro_usd=suite.max_budget_micro_usd,
                 run_count=total or 0,
