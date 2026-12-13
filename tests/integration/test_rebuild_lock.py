@@ -8,11 +8,11 @@ from app.events.handlers import apply_event
 from app.events.projector import rebuild_projections
 from app.events.store import EventStore
 from app.schemas.events import StoredEvent
-from tests.integration.projections import play_scripted_run
-from tests.integration.test_event_transaction import (
+from tests.integration.projections import (
     SCRIPT_LENGTH,
     count_events,
     late_event,
+    play_scripted_run,
 )
 
 BLOCKED_WAIT_SECONDS = 0.5
@@ -38,7 +38,7 @@ async def test_rebuild_blocks_appends_until_it_finishes(
     session_factory: async_sessionmaker[AsyncSession],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    await play_scripted_run(store, session_factory)
+    await play_scripted_run(store)
     racer = AppendDuringRebuild(store)
     monkeypatch.setattr(projector, "apply_event", racer)
     assert await rebuild_projections(session_factory) == SCRIPT_LENGTH

@@ -54,7 +54,6 @@ async def test_unlisted_target_model_is_422(api_client: AsyncClient) -> None:
 async def test_stream_of_run_without_task_ends_after_replay(
     api_client: AsyncClient,
     store: EventStore,
-    session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     run_id = uuid.UUID(int=77)
     started = RunStarted(
@@ -65,12 +64,10 @@ async def test_stream_of_run_without_task_ends_after_replay(
         beam_width=2,
         max_depth=3,
     )
-    stored = await store.append(
-        NewEvent(event_type=EventType.run_started, run_id=run_id, payload=started)
+    await store.append(
+        NewEvent(event_type=EventType.run_started, run_id=run_id, payload=started),
+        apply_event,
     )
-    async with session_factory() as session:
-        await apply_event(session, stored)
-        await session.commit()
     text = await get_stream(api_client, f"{RUNS_URL}/{run_id}/stream")
     assert sse_event_names(text) == ["run_started"]
 

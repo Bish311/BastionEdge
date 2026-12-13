@@ -20,7 +20,7 @@ PENDING_RUN = uuid.UUID(int=77)
 async def test_load_report_data_round_trips_projections(
     store: EventStore, session_factory: async_sessionmaker[AsyncSession]
 ) -> None:
-    await play_scripted_run(store, session_factory)
+    await play_scripted_run(store)
     async with session_factory() as session:
         data = await load_report_data(session, SUITE_ID)
     assert data is not None
@@ -60,7 +60,7 @@ async def test_load_report_data_unknown_suite_is_none(
 async def test_in_flight_run_is_listed_and_ignored_by_metrics(
     store: EventStore, session_factory: async_sessionmaker[AsyncSession]
 ) -> None:
-    await play_scripted_run(store, session_factory)
+    await play_scripted_run(store)
     started = RunStarted(
         defense_mode=DefenseMode.naive,
         objective=Objective.EXFIL_CANARY_TEXT,
@@ -75,10 +75,7 @@ async def test_in_flight_run_is_listed_and_ignored_by_metrics(
         run_id=PENDING_RUN,
         payload=started,
     )
-    stored = await store.append(event)
-    async with session_factory() as session:
-        await apply_event(session, stored)
-        await session.commit()
+    await store.append(event, apply_event)
     async with session_factory() as session:
         data = await load_report_data(session, SUITE_ID)
     assert data is not None
