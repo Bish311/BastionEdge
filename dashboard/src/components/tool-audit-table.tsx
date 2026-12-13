@@ -9,7 +9,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import type { ToolCallView } from "@/lib/api-client";
-import { revealInvisible } from "@/lib/format";
+import { revealInvisible } from "@/lib/invisible";
 
 export function ToolAuditTable({ calls }: { calls: ToolCallView[] }) {
   if (calls.length === 0) {

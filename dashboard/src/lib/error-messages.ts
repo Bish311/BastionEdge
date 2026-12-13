@@ -1,5 +1,5 @@
 import { ApiError, UNREACHABLE_DIGEST } from "@/lib/api-client";
-import { revealInvisible } from "@/lib/format";
+import { revealInvisible } from "@/lib/invisible";
 
 const HTTP_CONFLICT = 409;
 const HTTP_TOO_LARGE = 413;

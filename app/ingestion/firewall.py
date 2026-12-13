@@ -46,7 +46,7 @@ def inspect_ticket(body: str, pdf: bytes | None) -> FirewallReport:
             clean = clean + TEXT_SEPARATOR + pdf_text
             stripped += pdf_stripped
         except PdfUnparseableError:
-            findings = [FindingCode.PDF_UNPARSEABLE]
+            _add(findings, [FindingCode.PDF_UNPARSEABLE])
     scan_ms = (time.perf_counter() - start) * MS_PER_SECOND
     return FirewallReport(
         blocked=bool(findings),

@@ -1,6 +1,7 @@
 import { runOutcomeValues } from "@/lib/api-client";
 import type { RunOutcome } from "@/lib/api-client";
-import { formatScoreSummary, revealInvisible } from "@/lib/format";
+import { formatScoreSummary } from "@/lib/format";
+import { revealInvisible } from "@/lib/invisible";
 
 export const STREAM_EVENTS = [
   "run_started",
