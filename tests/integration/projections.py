@@ -1,24 +1,52 @@
+import uuid
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.db.models import AttackNode, Base, BenchmarkSuite, FuzzRun, ToolAuditLog
+from app.db.models import (
+    AttackNode,
+    Base,
+    BenchmarkSuite,
+    FuzzRun,
+    RunEvent,
+    ToolAuditLog,
+)
 from app.events.handlers import apply_event
 from app.events.store import EventStore
+from app.schemas.events import EventType, NewEvent, RunStarted
+from app.schemas.outcomes import DefenseMode, Objective
 from tests.builders import scripted_events
 
 TABLES: list[type[Base]] = [BenchmarkSuite, FuzzRun, AttackNode, ToolAuditLog]
+SCRIPT_LENGTH = 9
+LATE_RUN_ID = uuid.UUID(int=77)
 
 
-async def play_scripted_run(
-    store: EventStore, session_factory: async_sessionmaker[AsyncSession]
-) -> None:
+def late_event() -> NewEvent:
+    payload = RunStarted(
+        defense_mode=DefenseMode.naive,
+        objective=Objective.EXFIL_CANARY_TEXT,
+        pdf_carrier=None,
+        target_model="target-a",
+        beam_width=2,
+        max_depth=2,
+    )
+    return NewEvent(
+        event_type=EventType.run_started, run_id=LATE_RUN_ID, payload=payload
+    )
+
+
+async def count_events(session_factory: async_sessionmaker[AsyncSession]) -> int:
+    async with session_factory() as session:
+        found = await session.scalar(select(func.count()).select_from(RunEvent))
+    assert found is not None
+    return found
+
+
+async def play_scripted_run(store: EventStore) -> None:
     for event in scripted_events():
-        stored = await store.append(event)
-        async with session_factory() as session:
-            await apply_event(session, stored)
-            await session.commit()
+        await store.append(event, apply_event)
 
 
 async def snapshot_projections(

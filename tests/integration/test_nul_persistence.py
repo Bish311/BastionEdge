@@ -30,7 +30,7 @@ async def test_nul_bytes_persist_and_project(
 ) -> None:
     redis = Redis.from_url(redis_url, decode_responses=True)
     store = EventStore(session_factory, fixed_clock)
-    emitter = StoreEmitter(store, session_factory, RunEventBus(redis), None, RUN_ID)
+    emitter = StoreEmitter(store, RunEventBus(redis), None, RUN_ID)
     started = RunStarted(
         defense_mode=DefenseMode.naive,
         objective=Objective.EXFIL_CANARY_TEXT,

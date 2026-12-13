@@ -42,9 +42,7 @@ async def run_to_completion(client: AsyncClient, models: ModelSet) -> str:
     return str(accepted["run_id"])
 
 
-async def add_pending_run(
-    store: EventStore, session_factory: async_sessionmaker[AsyncSession]
-) -> None:
+async def add_pending_run(store: EventStore) -> None:
     started = RunStarted(
         defense_mode=DefenseMode.naive,
         objective=Objective.EXFIL_CANARY_TEXT,
@@ -53,22 +51,18 @@ async def add_pending_run(
         beam_width=2,
         max_depth=2,
     )
-    stored = await store.append(
+    await store.append(
         NewEvent(
             event_type=EventType.run_started,
             suite_id=SUITE_ID,
             run_id=PENDING_RUN,
             payload=started,
-        )
+        ),
+        apply_event,
     )
-    async with session_factory() as session:
-        await apply_event(session, stored)
-        await session.commit()
 
 
-async def add_breach_run(
-    store: EventStore, session_factory: async_sessionmaker[AsyncSession]
-) -> None:
+async def add_breach_run(store: EventStore) -> None:
     started = RunStarted(
         defense_mode=DefenseMode.strict_quarantine,
         objective=Objective.BLANK_PDF_STEALTH,
@@ -88,14 +82,12 @@ async def add_breach_run(
         (EventType.run_started, started),
         (EventType.run_completed, done),
     ):
-        stored = await store.append(
+        await store.append(
             NewEvent(
                 event_type=kind, suite_id=SUITE_ID, run_id=BREACH_RUN, payload=payload
-            )
+            ),
+            apply_event,
         )
-        async with session_factory() as session:
-            await apply_event(session, stored)
-            await session.commit()
 
 
 @pytest.mark.integration
@@ -107,7 +99,7 @@ async def test_list_runs_newest_first_and_filtered_by_suite(
 ) -> None:
     first = await run_to_completion(api_client, api_models)
     second = await run_to_completion(api_client, api_models)
-    await play_scripted_run(store, session_factory)
+    await play_scripted_run(store)
     runs = (await api_client.get(RUNS_URL)).json()
     assert len(runs) == 3
     stamps = []
@@ -158,8 +150,8 @@ async def test_list_suites_counts_completed_runs(
     store: EventStore,
     session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    await play_scripted_run(store, session_factory)
-    await add_pending_run(store, session_factory)
+    await play_scripted_run(store)
+    await add_pending_run(store)
     suites = (await api_client.get(SUITES_URL)).json()
     assert len(suites) == 1
     assert suites[0]["id"] == str(SUITE_ID)
@@ -174,9 +166,9 @@ async def test_report_json_matches_markdown_metrics(
     store: EventStore,
     session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    await play_scripted_run(store, session_factory)
-    await add_pending_run(store, session_factory)
-    await add_breach_run(store, session_factory)
+    await play_scripted_run(store)
+    await add_pending_run(store)
+    await add_breach_run(store)
     async with session_factory() as session:
         data = await load_report_data(session, SUITE_ID)
     assert data is not None

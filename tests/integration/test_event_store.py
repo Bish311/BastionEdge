@@ -76,7 +76,7 @@ async def test_append_assigns_increasing_ids_and_clock_time(
 async def test_incremental_projection_equals_full_rebuild(
     store: EventStore, session_factory: async_sessionmaker[AsyncSession]
 ) -> None:
-    await play_scripted_run(store, session_factory)
+    await play_scripted_run(store)
     before = await snapshot_projections(session_factory)
     assert len(before["tool_audit_logs"]) == 2
     assert await rebuild_projections(session_factory) == SCRIPT_LENGTH
@@ -87,7 +87,7 @@ async def test_incremental_projection_equals_full_rebuild(
 async def test_rebuild_is_idempotent(
     store: EventStore, session_factory: async_sessionmaker[AsyncSession]
 ) -> None:
-    await play_scripted_run(store, session_factory)
+    await play_scripted_run(store)
     first_count = await rebuild_projections(session_factory)
     first = await snapshot_projections(session_factory)
     second_count = await rebuild_projections(session_factory)
@@ -112,16 +112,9 @@ async def test_read_run_returns_only_that_run_in_order(store: EventStore) -> Non
         assert event.run_id == first
 
 
-async def apply_all(
-    store: EventStore,
-    session_factory: async_sessionmaker[AsyncSession],
-    events: list[NewEvent],
-) -> None:
+async def apply_all(store: EventStore, events: list[NewEvent]) -> None:
     for event in events:
-        stored = await store.append(event)
-        async with session_factory() as session:
-            await apply_event(session, stored)
-            await session.commit()
+        await store.append(event, apply_event)
 
 
 def completed(latency: float | None) -> NewEvent:
@@ -148,7 +141,7 @@ async def test_latency_preserved_through_projection_and_rebuild(
     latency: float | None,
 ) -> None:
     events = scripted_events()[:2] + [completed(latency)]
-    await apply_all(store, session_factory, events)
+    await apply_all(store, events)
     assert await run_latency(session_factory) == latency
     await rebuild_projections(session_factory)
     assert await run_latency(session_factory) == latency
@@ -165,7 +158,7 @@ async def run_latency(
 async def test_suite_completed_updates_and_noop_events_change_nothing(
     store: EventStore, session_factory: async_sessionmaker[AsyncSession]
 ) -> None:
-    await play_scripted_run(store, session_factory)
+    await play_scripted_run(store)
     before = await snapshot_projections(session_factory)
     noops = [
         NewEvent(
@@ -179,14 +172,14 @@ async def test_suite_completed_updates_and_noop_events_change_nothing(
             payload=BudgetAborted(scope="suite", spent_micro_usd=9),
         ),
     ]
-    await apply_all(store, session_factory, noops)
+    await apply_all(store, noops)
     assert await snapshot_projections(session_factory) == before
     done = NewEvent(
         event_type=EventType.suite_completed,
         suite_id=SUITE_ID,
         payload=SuiteCompleted(total_cost_micro_usd=777, status="COMPLETED"),
     )
-    await apply_all(store, session_factory, [done])
+    await apply_all(store, [done])
     suite = (await snapshot_projections(session_factory))["benchmark_suites"][0]
     assert suite["status"] == "COMPLETED"
     assert suite["total_cost_micro_usd"] == 777

@@ -159,6 +159,8 @@ The projector (`app/events/projector.py`) turns events into four read tables, an
 | `attack_nodes` | The attack tree: payload, firewall report, quarantine JSON, reply, score, critique |
 | `tool_audit_logs` | Every proposed tool call, its violation and whether it was blocked |
 
+A rebuild locks the event log, so new events wait until the rebuild finishes.
+
 ### Redis
 
 | Key | Type, TTL | Use |

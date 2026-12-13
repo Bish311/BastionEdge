@@ -54,7 +54,7 @@ async def build_state(
         bus = RunEventBus(redis)
 
         def emitter_factory(suite_id: UUID | None, run_id: UUID | None) -> Emitter:
-            return StoreEmitter(store, session_factory, bus, suite_id, run_id)
+            return StoreEmitter(store, bus, suite_id, run_id)
 
         services = FuzzServices(
             resolved,
