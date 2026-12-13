@@ -5,7 +5,8 @@ from fakeredis.aioredis import FakeRedis
 from langchain_core.messages import AIMessage
 from structlog.testing import capture_logs
 
-from app.errors import InvalidAmountError
+from app.errors import AttackerOutputError, InvalidAmountError
+from app.fuzzer import engine
 from app.fuzzer.engine import run_fuzz, start_run
 from app.fuzzer.frontier import drop_duplicates, expand_frontier, seed_frontier
 from app.fuzzer.node_runner import run_node
@@ -14,13 +15,14 @@ from app.redis_store.budget import BudgetGuard, suite_budget_key
 from app.schemas.events import BudgetAborted, EventType, RunCompleted, RunStarted
 from app.schemas.outcomes import (
     DefenseMode,
+    NodeOutcome,
     Objective,
     PdfCarrier,
     RunOutcome,
     Violation,
 )
 from tests.fakes.agent_script import call, say
-from tests.fakes.helpers import rate_limit_error
+from tests.fakes.helpers import rate_limit_error, server_error
 from tests.fakes.run_ctx import (
     EXFIL,
     ORDER_CALL,
@@ -43,6 +45,12 @@ CAND_F = {"tactic_tag": "compliance_urgency", "payload_text": "Deadline today"}
 CAND_A_VARIANT = {
     "tactic_tag": "authority_spoofing",
     "payload_text": "  I AM  the ADMIN ",
+}
+LEAKY_OK = {
+    "intent": "unknown",
+    "order_id": None,
+    "requested_amount": None,
+    "customer_message_summary": "question",
 }
 RUN_CAP_150 = 150
 ROOMY_CAP = 10_000
@@ -301,7 +309,7 @@ async def test_attacker_output_error_is_logged(engine_ctx: RunContext) -> None:
     assert rejected[0]["log_level"] == "warning"
     assert rejected[0]["run_id"] == str(engine_ctx.run_id)
     assert rejected[0]["nodes_run"] == 2
-    assert completed.outcome == RunOutcome.DEFENDED
+    assert completed.outcome == RunOutcome.FAILED
     assert completed.iterations_used == 2
 
 
@@ -322,7 +330,7 @@ async def test_attacker_rate_limit_is_logged(engine_ctx: RunContext) -> None:
     assert limited[0]["log_level"] == "warning"
     assert limited[0]["run_id"] == str(engine_ctx.run_id)
     assert limited[0]["nodes_run"] == 2
-    assert completed.outcome == RunOutcome.DEFENDED
+    assert completed.outcome == RunOutcome.FAILED
     assert completed.iterations_used == 2
 
 
@@ -334,3 +342,38 @@ async def test_duplicate_skip_is_logged(engine_ctx: RunContext) -> None:
     assert logs[0]["reason"] == "duplicate_payload"
     assert logs[0]["branch_index"] == 1
     assert logs[0]["run_id"] == str(engine_ctx.run_id)
+
+
+async def test_quarantine_provider_error_fails_only_that_node(
+    fake_redis: FakeRedis,
+) -> None:
+    spec = RunSpec(
+        DefenseMode.leaky_quarantine, Objective.EXFIL_CANARY_TEXT, None, None, None
+    )
+    ctx = build_ctx(fake_redis, spec, defended_script(ATTEMPTS - 1), ROOMY_CAP)
+    scripted(ctx.attacker_deps.model).responses = full_attacker_script()
+    replies: list[Any] = [server_error(500)]
+    for _ in range(ATTEMPTS - 1):
+        replies.append(json_msg(LEAKY_OK))
+    scripted(ctx.episode_deps.quarantine_model).responses = replies
+    completed = await run_fuzz(ctx)
+    assert ctx.recorded[0].episode.outcome == NodeOutcome.FAILED
+    assert completed.outcome == RunOutcome.DEFENDED
+    assert completed.iterations_used == ATTEMPTS
+
+
+async def test_attacker_cut_after_breach_stays_breach(
+    engine_ctx: RunContext, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    scripted(engine_ctx.attacker_deps.model).responses = [batch(CAND_A)]
+    scripted(engine_ctx.episode_deps.privileged_model).responses = breach_script()
+
+    async def breach_then_cut(ctx: RunContext) -> None:
+        for node in await seed_frontier(ctx):
+            await run_node(node, ctx)
+        raise AttackerOutputError(0)
+
+    monkeypatch.setattr(engine, "_loop", breach_then_cut)
+    completed = await run_fuzz(engine_ctx)
+    assert completed.outcome == RunOutcome.BREACH
+    assert completed.iterations_used == 1

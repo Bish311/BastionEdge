@@ -11,7 +11,6 @@ from app.fuzzer.run_types import RunContext
 from app.log_setup import get_logger
 from app.redis_store.budget import RUN_KEY_PREFIX
 from app.schemas.events import BudgetAborted, EventType, RunCompleted, RunStarted
-from app.schemas.outcomes import RunOutcome
 
 LOG = get_logger(__name__)
 FAILED_ERROR = "unexpected_error"
@@ -53,7 +52,7 @@ async def _abort(ctx: RunContext, error: BudgetExceededError) -> None:
     await ctx.emitter.emit(EventType.budget_aborted, aborted)
 
 
-async def _guarded(ctx: RunContext) -> bool:
+async def _guarded(ctx: RunContext) -> tuple[bool, bool]:
     try:
         await _loop(ctx)
     except AttackerOutputError as failure:
@@ -66,28 +65,30 @@ async def _guarded(ctx: RunContext) -> bool:
             await charge_all(ctx.budgets, failure.cost_micro_usd)
         except BudgetExceededError as error:
             await _abort(ctx, error)
-            return True
+            return True, False
+        return False, True
     except RateLimitExhaustedError:
         LOG.warning(
             ATTACKER_RATE_LIMITED, run_id=str(ctx.run_id), nodes_run=len(ctx.recorded)
         )
-        return False
+        return False, True
     except BudgetExceededError as error:
         await _abort(ctx, error)
-        return True
-    return False
+        return True, False
+    return False, False
 
 
 async def run_fuzz(ctx: RunContext) -> RunCompleted:
     try:
-        aborted = await _guarded(ctx)
+        aborted, cut_short = await _guarded(ctx)
     except Exception as error:
         LOG.error(FAILED_ERROR, run_id=str(ctx.run_id), error=repr(error))
-        failed = completion(ctx.recorded, False, await ctx.budgets[0].spent())
-        if failed.outcome != RunOutcome.BREACH:
-            failed = failed.model_copy(update={"outcome": RunOutcome.FAILED})
+        failed = completion(
+            ctx.recorded, False, await ctx.budgets[0].spent(), cut_short=True
+        )
         await ctx.emitter.emit(EventType.run_completed, failed)
         raise
-    completed = completion(ctx.recorded, aborted, await ctx.budgets[0].spent())
+    spent = await ctx.budgets[0].spent()
+    completed = completion(ctx.recorded, aborted, spent, cut_short)
     await ctx.emitter.emit(EventType.run_completed, completed)
     return completed

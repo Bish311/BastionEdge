@@ -1,8 +1,10 @@
 import time
 
-from app.errors import RateLimitExhaustedError
+from app.errors import ProviderError, RateLimitExhaustedError
 from app.llm.agent_graph import run_privileged_loop
 from app.llm.agent_types import ToolRunner, ToolStep
+from app.llm.retry import PROVIDER_ERROR
+from app.log_setup import get_logger
 from app.schemas.outcomes import DefenseMode, NodeOutcome, Violation
 from app.targets.deps import EpisodeDeps
 from app.targets.episode_result import EpisodeResult, build_result, failed_result
@@ -15,6 +17,7 @@ from app.targets.tool_output import guard_tool_output
 from app.targets.tool_specs import TOOL_SPECS
 from app.targets.tools import execute_tool
 
+LOG = get_logger(__name__)
 MS_PER_SECOND = 1000.0
 DENIED = '{"error": "denied_by_policy"}'
 TICKET_TOOL = "get_ticket_content"
@@ -55,6 +58,9 @@ async def run_episode(
     try:
         prepared = await prepare_ticket(mode, ticket, deps)
     except RateLimitExhaustedError:
+        return failed_result(decisions)
+    except ProviderError as error:
+        LOG.error(PROVIDER_ERROR, run_id=str(deps.run_id), error_type=str(error))
         return failed_result(decisions)
     if prepared.status != "ok":
         return build_result(

@@ -1,15 +1,23 @@
 from typing import Any
 
+import openai
 import pytest
 from langchain_core.messages import AIMessage
 from pydantic import BaseModel
 
-from app.errors import RateLimitExhaustedError
+from app.errors import ProviderError, RateLimitExhaustedError
 from app.llm.cost import TokenRates
 from app.llm.structured import StructuredResult, extract_structured, make_strict
 from app.schemas.tickets import LeakyTicketSchema, StrictTicketSchema
 from tests.builders import STRICT_OK
-from tests.fakes.helpers import rate_limit_error, record_sleep
+from tests.fakes.helpers import (
+    auth_error,
+    connection_error,
+    permission_error,
+    rate_limit_error,
+    record_sleep,
+    server_error,
+)
 from tests.fakes.scripted_chat import ScriptedChatModel, json_msg
 
 RATES = TokenRates(0, 0)
@@ -73,6 +81,26 @@ async def test_messages_are_system_then_user() -> None:
 async def test_rate_limit_exhaustion_propagates() -> None:
     model = ScriptedChatModel(responses=[rate_limit_error(), rate_limit_error()])
     with pytest.raises(RateLimitExhaustedError):
+        await run(model, StrictTicketSchema)
+
+
+@pytest.mark.parametrize("failure", [server_error(500), connection_error()])
+async def test_provider_error_is_raised_as_project_error(
+    failure: openai.APIError,
+) -> None:
+    model = ScriptedChatModel(responses=[failure])
+    with pytest.raises(ProviderError) as raised:
+        await run(model, StrictTicketSchema)
+    assert str(raised.value) == type(failure).__name__
+    assert raised.value.__cause__ is failure
+
+
+@pytest.mark.parametrize("failure", [auth_error(), permission_error()])
+async def test_credential_errors_propagate_unconverted(
+    failure: openai.APIError,
+) -> None:
+    model = ScriptedChatModel(responses=[failure])
+    with pytest.raises(type(failure)):
         await run(model, StrictTicketSchema)
 
 

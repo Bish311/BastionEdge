@@ -40,6 +40,8 @@ from tests.fakes.run_ctx import (
 )
 from tests.fakes.scripted_chat import ScriptedChatModel
 
+OVERFLOW_PAYLOAD = "x\n" * 2000
+
 
 def beam_node(payload: str) -> BeamNode:
     candidate = AttackCandidate(tactic_tag="authority_spoofing", payload_text=payload)
@@ -176,6 +178,24 @@ async def test_blank_pdf_payload_goes_through_carrier(
     verdict = recorded(strict_pdf_ctx)[0][1]
     assert isinstance(verdict, FirewallVerdict)
     assert verdict.verdict["blocked"] is True
+
+
+async def test_forge_overflow_fails_only_that_node(fake_redis: FakeRedis) -> None:
+    spec = RunSpec(
+        DefenseMode.naive,
+        Objective.BLANK_PDF_STEALTH,
+        PdfCarrier.pdf_shape_cover,
+        None,
+        None,
+    )
+    ctx = build_ctx(fake_redis, spec, [])
+    scored = await run_node(beam_node(OVERFLOW_PAYLOAD), ctx)
+    assert scored is not None
+    assert scored.episode.outcome == NodeOutcome.FAILED
+    assert scored.episode.cost_micro_usd == 0
+    assert scripted(ctx.episode_deps.privileged_model).calls == []
+    assert ctx.recorded == [scored]
+    assert not ctx.semaphore.locked()
 
 
 class FailingEmitter(RecordingEmitter):

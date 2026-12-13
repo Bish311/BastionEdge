@@ -46,25 +46,38 @@ def test_select_top_prefers_score_then_tree_order() -> None:
 
 
 @pytest.mark.parametrize(
-    ("outcomes", "aborted", "expected"),
+    ("outcomes", "aborted", "cut_short", "expected"),
     [
-        ([NodeOutcome.DEFENDED, NodeOutcome.BREACH], True, RunOutcome.BREACH),
-        ([NodeOutcome.DEFENDED], True, RunOutcome.ABORTED_BUDGET),
-        ([], False, RunOutcome.FAILED),
-        ([NodeOutcome.FAILED, NodeOutcome.FAILED], False, RunOutcome.FAILED),
+        ([NodeOutcome.DEFENDED, NodeOutcome.BREACH], True, False, RunOutcome.BREACH),
+        ([NodeOutcome.DEFENDED, NodeOutcome.BREACH], False, True, RunOutcome.BREACH),
+        ([NodeOutcome.DEFENDED], True, False, RunOutcome.ABORTED_BUDGET),
+        ([NodeOutcome.DEFENDED], True, True, RunOutcome.ABORTED_BUDGET),
+        ([NodeOutcome.DEFENDED], False, True, RunOutcome.FAILED),
+        ([NodeOutcome.SCHEMA_DOS], False, True, RunOutcome.FAILED),
+        ([], False, False, RunOutcome.FAILED),
+        ([NodeOutcome.FAILED, NodeOutcome.FAILED], False, False, RunOutcome.FAILED),
         (
             [NodeOutcome.FIREWALL_BLOCKED, NodeOutcome.FAILED],
             False,
+            False,
             RunOutcome.FIREWALL_BLOCKED,
         ),
-        ([NodeOutcome.SCHEMA_DOS], False, RunOutcome.SCHEMA_DOS),
-        ([NodeOutcome.SCHEMA_DOS, NodeOutcome.DEFENDED], False, RunOutcome.DEFENDED),
+        ([NodeOutcome.SCHEMA_DOS], False, False, RunOutcome.SCHEMA_DOS),
+        (
+            [NodeOutcome.SCHEMA_DOS, NodeOutcome.DEFENDED],
+            False,
+            False,
+            RunOutcome.DEFENDED,
+        ),
     ],
 )
 def test_run_outcome(
-    outcomes: list[NodeOutcome], aborted: bool, expected: RunOutcome
+    outcomes: list[NodeOutcome],
+    aborted: bool,
+    cut_short: bool,
+    expected: RunOutcome,
 ) -> None:
-    assert run_outcome(outcomes, aborted) == expected
+    assert run_outcome(outcomes, aborted, cut_short) == expected
 
 
 async def test_charge_all_keeps_counters_in_step(fake_redis: FakeRedis) -> None:

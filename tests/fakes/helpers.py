@@ -19,6 +19,18 @@ def server_error(status: int) -> openai.InternalServerError:
     return openai.InternalServerError("server error", response=response, body=None)
 
 
+def auth_error() -> openai.AuthenticationError:
+    request = httpx2.Request("POST", CHAT_URL)
+    response = httpx2.Response(401, request=request)
+    return openai.AuthenticationError("bad key", response=response, body=None)
+
+
+def permission_error() -> openai.PermissionDeniedError:
+    request = httpx2.Request("POST", CHAT_URL)
+    response = httpx2.Response(403, request=request)
+    return openai.PermissionDeniedError("denied", response=response, body=None)
+
+
 def connection_error() -> openai.APIConnectionError:
     return openai.APIConnectionError(request=httpx2.Request("POST", CHAT_URL))
 

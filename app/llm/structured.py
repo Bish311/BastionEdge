@@ -2,10 +2,12 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any
 
+import openai
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import HumanMessage, SystemMessage
 from pydantic import BaseModel, ValidationError
 
+from app.errors import ProviderError
 from app.llm.cost import TokenRates, call_cost_micro_usd
 from app.llm.retry import invoke_with_backoff
 
@@ -63,7 +65,12 @@ async def extract_structured[T: BaseModel](
 ) -> StructuredResult[T]:
     bound = model.bind(response_format=response_format(schema))
     messages = [SystemMessage(system_prompt), HumanMessage(user_text)]
-    reply = await invoke_with_backoff(bound, messages, retries, sleep)
+    try:
+        reply = await invoke_with_backoff(bound, messages, retries, sleep)
+    except (openai.AuthenticationError, openai.PermissionDeniedError):
+        raise
+    except openai.APIError as error:
+        raise ProviderError(type(error).__name__) from error
     content = reply_text(reply.content)
     cost = call_cost_micro_usd(reply, rates)
     try:
