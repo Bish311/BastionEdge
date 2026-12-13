@@ -46,3 +46,29 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm run check:api
+
+  commit-messages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      RANGE_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+      RANGE_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check commit messages with the repo hook
+        run: |
+          zero=0000000000000000000000000000000000000000
+          if [ "$RANGE_BASE" = "$zero" ] || ! git cat-file -e "$RANGE_BASE^{commit}"; then
+            commits=$(git rev-list "$RANGE_HEAD" --not origin/main)
+            [ -n "$commits" ] || commits=$RANGE_HEAD
+          else
+            commits=$(git rev-list "$RANGE_BASE..$RANGE_HEAD")
+          fi
+          status=0
+          for sha in $commits; do
+            git log -1 --format=%B "$sha" > "$RUNNER_TEMP/msg"
+            sh .githooks/commit-msg "$RUNNER_TEMP/msg" || { echo "bad commit $sha"; status=1; }
+          done
+          exit $status
