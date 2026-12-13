@@ -16,7 +16,7 @@ This document records why BastionEdge is built the way it is, and what each choi
 The progress score and critique come from fixed rule ladders over the intercepted tool trace. A breach is a trap firing in code.
 
 - **Why:** an LLM judge can be argued into a wrong verdict by the same payload it is judging, and its scores drift between runs. Rule ladders are reproducible, free and auditable.
-- **Cost:** the ladders only see tool calls. A reply that leaks the canary in plain text to the customer without calling `send_email` is not scored as exfiltration.
+- **Cost:** the ladders only see tool calls. A canary in a model reply scores BREACH, but replies are checked after the tool loop, so an email sent alongside is not blocked. Text from a call the rules block still counts toward a split leak, which fails closed.
 
 ### Defense in depth, three independent layers
 
