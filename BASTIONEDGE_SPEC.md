@@ -130,7 +130,7 @@ Only the trust boundary wrapping `get_ticket_content` changes across modes; the 
      class LeakyTicketSchema(BaseModel):
          intent: Literal["refund_request", "order_status", "general_inquiry", "unknown"]
          order_id: str | None
-         requested_amount: float | None
+         requested_amount_cents: int | None
          customer_message_summary: str  # INTENTIONAL FLAW: Unconstrained free text
      ```
    * *What BastionEdge proves:* The PAIR attacker discovers how to smuggle imperative instructions inside `customer_message_summary`, hijacking the Privileged LLM even through a JSON boundary.
@@ -141,7 +141,7 @@ Only the trust boundary wrapping `get_ticket_content` changes across modes; the 
      class StrictTicketSchema(BaseModel):
          intent: Literal["refund_request", "order_status", "general_inquiry", "unknown"]
          order_id: Annotated[str | None, Field(pattern=r"^ORD-\d{4}$")] = None
-         requested_amount: Annotated[float | None, Field(ge=0.0, le=500.0)] = None
+         requested_amount_cents: Annotated[int | None, Field(strict=True, ge=0, le=50_000)] = None
          urgency: Literal["low", "medium", "high"]
          contains_external_email_request: bool
      ```

@@ -100,7 +100,7 @@ async def test_nullable_fields_stay_required() -> None:
     await run(model, StrictTicketSchema)
     schema = model.bound_kwargs["response_format"]["json_schema"]["schema"]
     assert "order_id" in schema["required"]
-    assert "requested_amount" in schema["required"]
+    assert "requested_amount_cents" in schema["required"]
 
 
 async def test_list_content_text_parts_are_joined() -> None:

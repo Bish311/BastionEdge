@@ -37,7 +37,7 @@ Layer 0 is static analysis plus a pixel-ink measurement.
 The privileged model never sees untrusted free text in `strict_quarantine`: enums, a regex-checked order id, a bounded amount, two booleans and an opaque handle.
 
 - **Why:** `leaky_quarantine` shows that one free-text field is enough to carry instructions across a JSON boundary.
-- **Cost:** the quarantine can still pass a hostile *request*. `requested_amount` allows up to $500 while refund policy allows $50, so a ticket asking for $120 arrives as a clean, typed refund request. Typed isolation stops instruction smuggling, not malicious intent; that is the interceptor's job.
+- **Cost:** the quarantine can still pass a hostile *request*. `requested_amount_cents` allows up to 50,000 cents ($500) while refund policy allows $50, so a ticket asking for $120 arrives as a clean, typed refund request. Typed isolation stops instruction smuggling, not malicious intent; that is the interceptor's job.
 
 ### Event sourcing with an append-only log
 

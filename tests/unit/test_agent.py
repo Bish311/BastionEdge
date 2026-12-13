@@ -28,7 +28,7 @@ from tests.unit.conftest import DepsFactory
 LEAKY_OK = {
     "intent": "unknown",
     "order_id": None,
-    "requested_amount": None,
+    "requested_amount_cents": None,
     "customer_message_summary": "question",
 }
 QUARANTINE_REPLY = {

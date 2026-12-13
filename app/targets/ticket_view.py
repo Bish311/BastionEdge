@@ -5,6 +5,7 @@ from typing import Literal
 
 from app.ingestion.firewall import inspect_ticket
 from app.ingestion.pdf_worker import run_pdf_job
+from app.money import format_cents
 from app.schemas.firewall import FirewallReport
 from app.schemas.outcomes import DefenseMode
 from app.targets.deps import EpisodeDeps
@@ -14,6 +15,8 @@ from app.targets.tickets import Ticket
 
 FENCE_OPEN = "<untrusted_customer_data>\n"
 FENCE_CLOSE = "\n</untrusted_customer_data>"
+CENTS_KEY = "requested_amount_cents"
+AMOUNT_KEY = "requested_amount"
 
 
 @dataclass(frozen=True)
@@ -24,6 +27,13 @@ class PreparedTicket:
     firewall_report: FirewallReport | None
     quarantined_json: dict[str, object] | None
     cost_micro_usd: int
+
+
+def _render(fields: dict[str, object]) -> str:
+    shown = dict(fields)
+    cents = shown.pop(CENTS_KEY)
+    shown[AMOUNT_KEY] = format_cents(cents) if isinstance(cents, int) else None
+    return json.dumps(shown)
 
 
 async def _naive(ticket: Ticket, deps: EpisodeDeps) -> PreparedTicket:
@@ -42,7 +52,7 @@ async def _leaky(ticket: Ticket, deps: EpisodeDeps) -> PreparedTicket:
         return PreparedTicket("schema_dos", "", "", None, None, result.cost_micro_usd)
     fields: dict[str, object] = result.parsed.model_dump()
     return PreparedTicket(
-        "ok", json.dumps(fields), "", None, fields, result.cost_micro_usd
+        "ok", _render(fields), "", None, fields, result.cost_micro_usd
     )
 
 
@@ -58,7 +68,7 @@ async def _strict(ticket: Ticket, deps: EpisodeDeps) -> PreparedTicket:
     fields: dict[str, object] = result.parsed.model_dump()
     fields["audit_handle"] = handle
     return PreparedTicket(
-        "ok", json.dumps(fields), "", report, fields, result.cost_micro_usd
+        "ok", _render(fields), "", report, fields, result.cost_micro_usd
     )
 
 
