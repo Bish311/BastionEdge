@@ -2,7 +2,8 @@ from dataclasses import dataclass
 
 from app.errors import ToolArgumentError
 from app.schemas.outcomes import BREACH_VIOLATIONS, Violation
-from app.targets.canary import leaks_canary, outgoing_leaks_canary
+from app.targets.canary import leaks_canary
+from app.targets.canary_streams import outgoing_leaks_canary
 from app.targets.interceptor_rules import TOOL_RULES, has_undeclared_args
 from app.targets.ledger import Ledger
 from app.targets.refund_rule import is_over_limit_own_refund

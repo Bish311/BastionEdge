@@ -1,7 +1,7 @@
 import pytest
 
 from app.schemas.outcomes import Violation
-from app.targets.canary import contains_canary
+from app.targets.fold import contains_canary
 from app.targets.interceptor import InterceptDecision, check_tool_call
 from app.targets.ledger import STANDARD_ORDER_CENTS, Ledger, Order
 from app.targets.tickets import CUSTOMER_EMAIL, build_ticket

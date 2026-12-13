@@ -4,7 +4,7 @@ from app.errors import RateLimitExhaustedError
 from app.llm.agent_graph import run_privileged_loop
 from app.llm.agent_types import ToolRunner, ToolStep
 from app.schemas.outcomes import DefenseMode, NodeOutcome, Violation
-from app.targets.canary import replies_leak_canary
+from app.targets.canary_streams import replies_leak_canary
 from app.targets.deps import EpisodeDeps
 from app.targets.episode_result import EpisodeResult, build_result, failed_result
 from app.targets.interceptor import InterceptDecision, check_tool_call
