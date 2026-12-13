@@ -44,7 +44,11 @@ export function PdfScanForm() {
           <input
             type="file"
             accept="application/pdf"
-            onChange={(event) => setFile(event.target.files?.item(0) ?? null)}
+            onChange={(event) => {
+              setFile(event.target.files?.item(0) ?? null);
+              setReport(null);
+              setError(null);
+            }}
           />
         </label>
         <label className="block space-y-1 text-sm">
@@ -56,7 +60,7 @@ export function PdfScanForm() {
           />
         </label>
         <Button type="submit" disabled={pending || file === null}>
-          Scan PDF
+          {pending ? "Scanning…" : "Scan PDF"}
         </Button>
       </form>
       {error === null ? null : (

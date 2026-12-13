@@ -13,6 +13,11 @@ test("run table empty state", () => {
   expect(screen.getByText("No runs yet.")).toBeInTheDocument();
 });
 
+test("run table empty later page", () => {
+  render(<RunTable runs={[]} page={2} />);
+  expect(screen.getByText("No runs on this page.")).toBeInTheDocument();
+});
+
 test("run table row shows details and links to the run", () => {
   render(<RunTable runs={RUN_LIST} />);
   const row = screen.getByRole("row", { name: /BREACH/ });

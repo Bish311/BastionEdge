@@ -18,3 +18,8 @@ test("renders a dash for no labels", () => {
   render(<FrameworkLabels labels={[]} />);
   expect(screen.getByText("—")).toBeInTheDocument();
 });
+
+test("each badge carries the framework name as screen reader text", () => {
+  render(<FrameworkLabels labels={[GOAL_HIJACK]} />);
+  expect(screen.getByText("Agent Goal Hijack")).toHaveClass("sr-only");
+});

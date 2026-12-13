@@ -15,9 +15,21 @@ import { MODE_LABELS } from "@/lib/mode-labels";
 
 const MISSING = "—";
 
-export function RunTable({ runs }: { runs: RunListItem[] }) {
+const FIRST_PAGE = 1;
+
+export function RunTable({
+  runs,
+  page = FIRST_PAGE,
+}: {
+  runs: RunListItem[];
+  page?: number;
+}) {
   if (runs.length === 0) {
-    return <p className="text-sm text-muted-foreground">No runs yet.</p>;
+    return (
+      <p className="text-sm text-muted-foreground">
+        {page > FIRST_PAGE ? "No runs on this page." : "No runs yet."}
+      </p>
+    );
   }
   return (
     <Table>

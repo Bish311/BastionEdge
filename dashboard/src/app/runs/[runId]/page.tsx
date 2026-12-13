@@ -37,7 +37,7 @@ export default async function RunPage({
               ? MISSING
               : formatMicroUsd(run.total_cost_micro_usd)}
           </span>
-          <span>{formatMs(run.avg_target_latency_ms ?? null)}</span>
+          <span>{formatMs(run.avg_target_latency_ms)}</span>
         </p>
         {run.outcome === null ? (
           <Link href={`/runs/${run.id}/live`} className="text-sm underline">

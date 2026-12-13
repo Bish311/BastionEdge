@@ -13,11 +13,16 @@ import {
 } from "@/lib/api-client";
 import type { DefenseMode, Objective, PdfCarrier } from "@/lib/api-client";
 import { startRunErrorMessage } from "@/lib/error-messages";
+import { formatMicroUsd } from "@/lib/format";
 import { MODE_LABELS } from "@/lib/mode-labels";
 
 const STEALTH_OBJECTIVE: Objective = "BLANK_PDF_STEALTH";
 
-export function StartRunForm() {
+export function StartRunForm({
+  maxRunCostMicroUsd,
+}: {
+  maxRunCostMicroUsd: number;
+}) {
   const router = useRouter();
   const [mode, setMode] = useState<DefenseMode>(defenseModeValues[0]);
   const [objective, setObjective] = useState<Objective>(objectiveValues[0]);
@@ -100,7 +105,7 @@ export function StartRunForm() {
         Start run
       </Button>
       <p className="text-sm text-muted-foreground">
-        Calls paid OpenRouter models; capped at $0.05 per run.
+        Calls paid OpenRouter models; capped at {formatMicroUsd(maxRunCostMicroUsd)} per run.
       </p>
       {error === null ? null : (
         <Alert variant="destructive" role="alert">

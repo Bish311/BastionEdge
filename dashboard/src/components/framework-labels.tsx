@@ -16,6 +16,7 @@ export function FrameworkLabels({
       {labels.map((label) => (
         <Badge key={label.id} variant="outline" title={label.name}>
           {label.id}
+          <span className="sr-only">{label.name}</span>
         </Badge>
       ))}
     </span>

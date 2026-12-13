@@ -48,7 +48,7 @@ export default async function RunsPage({
           New run
         </Link>
       </header>
-      <RunTable runs={runs} />
+      <RunTable runs={runs} page={page} />
       <nav aria-label="Pagination" className="flex gap-4 text-sm">
         {page > FIRST_PAGE ? (
           <Link href={pageHref(suiteId, page - FIRST_PAGE)}>Previous</Link>

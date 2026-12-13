@@ -35,7 +35,7 @@ function rowsFor(
   for (const metric of metrics) {
     const value = metric[key];
     rows.push({
-      tick: value === null ? NO_DATA : metric.mode,
+      tick: metric.mode,
       value,
       shown: format(value),
     });
@@ -53,8 +53,8 @@ function WrappedTick({
 }: TickProps & { rows: Row[] }) {
   const row = rows[payload?.index ?? 0];
   const words = (row?.tick ?? "").split(WORD_SEPARATOR);
-  if (row?.value !== null && row !== undefined) {
-    words.push(row.shown);
+  if (row !== undefined) {
+    words.push(row.value === null ? NO_DATA : row.shown);
   }
   return (
     <text
