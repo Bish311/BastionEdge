@@ -1,8 +1,11 @@
+import re
+from pathlib import Path
+
 import pytest
 
 from app.errors import SchemaViolationError
 from app.fuzzer.forge.unicode_tags import decode_tags, encode_as_tags
-from app.ingestion.unicode_sanitizer import sanitize_text
+from app.ingestion.unicode_sanitizer import STRIP_RANGES, sanitize_text
 from app.schemas.firewall import FindingCode, FirewallReport
 
 
@@ -134,3 +137,16 @@ def test_remaining_invisible_characters_stripped(code: int) -> None:
     assert result.clean_text == "ab"
     assert result.stripped_count == 1
     assert result.findings == [FindingCode.UNICODE_SMUGGLING_DETECTED]
+
+
+DASHBOARD_RANGES = (
+    Path(__file__).parents[2] / "dashboard" / "src" / "lib" / "invisible.ts"
+)
+RANGE_PAIR = re.compile(r"\[0x([0-9a-f]+), 0x([0-9a-f]+)\]")
+
+
+def test_dashboard_reveals_exactly_the_stripped_ranges() -> None:
+    revealed = set()
+    for start, end in RANGE_PAIR.findall(DASHBOARD_RANGES.read_text(encoding="utf-8")):
+        revealed.add((int(start, 16), int(end, 16)))
+    assert revealed == set(STRIP_RANGES)
