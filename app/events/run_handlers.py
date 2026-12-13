@@ -69,6 +69,16 @@ async def on_run_completed(session: AsyncSession, event: StoredEvent) -> None:
             avg_target_latency_ms=payload.avg_target_latency_ms,
         )
     )
+    if event.suite_id is None:
+        return
+    await session.execute(
+        update(BenchmarkSuite)
+        .where(BenchmarkSuite.id == event.suite_id)
+        .values(
+            total_cost_micro_usd=BenchmarkSuite.total_cost_micro_usd
+            + payload.total_cost_micro_usd
+        )
+    )
 
 
 async def on_suite_completed(session: AsyncSession, event: StoredEvent) -> None:
