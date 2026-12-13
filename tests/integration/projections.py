@@ -15,10 +15,7 @@ async def play_scripted_run(
     store: EventStore, session_factory: async_sessionmaker[AsyncSession]
 ) -> None:
     for event in scripted_events():
-        stored = await store.append(event)
-        async with session_factory() as session:
-            await apply_event(session, stored)
-            await session.commit()
+        await store.append(event, apply_event)
 
 
 async def snapshot_projections(

@@ -118,10 +118,7 @@ async def apply_all(
     events: list[NewEvent],
 ) -> None:
     for event in events:
-        stored = await store.append(event)
-        async with session_factory() as session:
-            await apply_event(session, stored)
-            await session.commit()
+        await store.append(event, apply_event)
 
 
 def completed(latency: float | None) -> NewEvent:
