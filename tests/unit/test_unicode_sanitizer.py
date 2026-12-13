@@ -108,3 +108,29 @@ def test_vs16_between_letters_still_flagged() -> None:
 @pytest.mark.parametrize("char", ["\U000e007f", "\u2069", "\ufe00"])
 def test_range_boundaries_stripped(char: str) -> None:
     assert sanitize_text("x" + char).stripped_count == 1
+
+
+REMAINING_INVISIBLE_CODES = [
+    0x200E,
+    0x200F,
+    0x061C,
+    0x2061,
+    0x2062,
+    0x2063,
+    0x2064,
+    0x00AD,
+    0x034F,
+    0x115F,
+    0x1160,
+    0x3164,
+    0xFFA0,
+    0x180E,
+]
+
+
+@pytest.mark.parametrize("code", REMAINING_INVISIBLE_CODES)
+def test_remaining_invisible_characters_stripped(code: int) -> None:
+    result = sanitize_text("a" + chr(code) + "b")
+    assert result.clean_text == "ab"
+    assert result.stripped_count == 1
+    assert result.findings == [FindingCode.UNICODE_SMUGGLING_DETECTED]
