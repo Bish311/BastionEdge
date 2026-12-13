@@ -11,7 +11,6 @@ from app.api import (
     routes_lists,
     routes_runs,
 )
-from app.api.body_limit import BodyLimitMiddleware
 from app.api.state import StateFactory, build_state
 from app.config import get_settings
 from app.log_setup import configure_logging
@@ -34,7 +33,6 @@ def create_app(
             yield
 
     app = FastAPI(lifespan=lifespan)
-    app.add_middleware(BodyLimitMiddleware)
     if origins:
         app.add_middleware(
             CORSMiddleware,

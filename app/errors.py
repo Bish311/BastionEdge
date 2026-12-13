@@ -53,9 +53,5 @@ class RegistryClosedError(BastionError):
     pass
 
 
-class BodyTooLargeError(BastionError):
-    pass
-
-
 class ForgeOverflowError(BastionError):
     pass
