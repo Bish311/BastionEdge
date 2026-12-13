@@ -1,4 +1,4 @@
-import { revealInvisible } from "@/lib/format";
+import { revealInvisible } from "@/lib/invisible";
 
 export function JsonBlock({ value }: { value: unknown }) {
   if (value === null) {

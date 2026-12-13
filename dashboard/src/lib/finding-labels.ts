@@ -1,5 +1,5 @@
 import type { FindingCode } from "@/lib/api-client";
-import { revealInvisible } from "@/lib/format";
+import { revealInvisible } from "@/lib/invisible";
 
 export const FINDING_LABELS: Record<FindingCode, string> = {
   UNICODE_SMUGGLING_DETECTED:

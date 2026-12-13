@@ -3,7 +3,7 @@ import { JsonBlock } from "@/components/json-block";
 import { OutcomeBadge } from "@/components/outcome-badge";
 import { ToolAuditTable } from "@/components/tool-audit-table";
 import type { AttackTreeNode } from "@/lib/attack-tree";
-import { revealInvisible } from "@/lib/format";
+import { revealInvisible } from "@/lib/invisible";
 
 const MISSING = "—";
 
