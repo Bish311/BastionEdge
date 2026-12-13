@@ -39,16 +39,26 @@ def _span_covered_chars(
     return covered
 
 
-def _page_covered_chars(page: pymupdf.Page, limit: int) -> int:
+def _span_chars(span: dict[str, Any]) -> int:
+    count = 0
+    for char in span["chars"]:
+        if not chr(char[0]).isspace():
+            count += 1
+    return count
+
+
+def _page_covered_chars(page: pymupdf.Page, limit: int) -> tuple[int, bool]:
     fills = opaque_fills(page)
     covered = 0
+    total = 0
     if not fills:
-        return covered
+        return covered, False
     for span in page.get_texttrace():
+        total += _span_chars(span)
         covered += _span_covered_chars(span, fills, limit - covered)
         if covered >= limit:
             break
-    return covered
+    return covered, covered > 0 and covered == total
 
 
 def scan_pdf_covers(pdf: bytes) -> list[FindingCode]:
@@ -58,8 +68,11 @@ def scan_pdf_covers(pdf: bytes) -> list[FindingCode]:
                 raise PdfUnparseableError("password-protected pdf")
             covered = 0
             for page in doc:
-                covered += _page_covered_chars(page, MIN_COVERED_CHARS - covered)
-                if covered >= MIN_COVERED_CHARS:
+                page_covered, fully_covered = _page_covered_chars(
+                    page, MIN_COVERED_CHARS - covered
+                )
+                covered += page_covered
+                if fully_covered or covered >= MIN_COVERED_CHARS:
                     return [FindingCode.PDF_TEXT_UNDER_SHAPE]
     except (
         pymupdf.FileDataError,
