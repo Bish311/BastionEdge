@@ -15,12 +15,6 @@ BREACH_DETECTED = "breach_detected"
 BREACH = "BREACH"
 
 
-def parse_last_event_id(raw: str | None) -> int:
-    if raw is None or not raw.isdecimal():
-        return 0
-    return int(raw)
-
-
 def _message(event: dict[str, object], name: str) -> dict[str, str]:
     return {"id": str(event["id"]), "event": name, "data": json.dumps(event)}
 
@@ -53,6 +47,15 @@ async def _replay(
     return messages, last_id, False
 
 
+async def _replay_from_start_if_unknown(
+    store: EventStore, run_id: UUID, after: int
+) -> tuple[list[dict[str, str]], int, bool]:
+    messages, last_id, done = await _replay(store, run_id, 0)
+    if last_id < after:
+        return messages, last_id, done
+    return [], after, False
+
+
 def _may_still_emit(tasks: TaskRegistry, run_id: UUID) -> bool:
     return tasks.is_running(f"{RUN_PREFIX}{run_id}") or tasks.is_running(SUITE_PREFIX)
 
@@ -67,6 +70,10 @@ async def run_event_stream(
     subscription = await bus.subscribe(run_id)
     try:
         messages, last_id, done = await _replay(store, run_id, after)
+        if not messages and not done:
+            messages, last_id, done = await _replay_from_start_if_unknown(
+                store, run_id, after
+            )
         for message in messages:
             yield message
         if done:

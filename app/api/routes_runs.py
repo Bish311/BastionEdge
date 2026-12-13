@@ -4,8 +4,9 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Header, HTTPException, status
 from sse_starlette.sse import EventSourceResponse
 
+from app.api.resume import parse_last_event_id
 from app.api.run_detail import load_run_detail
-from app.api.sse import parse_last_event_id, run_event_stream
+from app.api.sse import run_event_stream
 from app.api.state import AppState, get_state
 from app.api.tasks import RUN_PREFIX
 from app.db.models import FuzzRun

@@ -1,7 +1,8 @@
 import json
 import uuid
 
-from app.api.sse import parse_last_event_id, to_sse_messages
+from app.api.resume import parse_last_event_id
+from app.api.sse import to_sse_messages
 
 NODE = str(uuid.UUID(int=5))
 
