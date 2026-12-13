@@ -51,6 +51,11 @@ class RunRequest(BaseModel):
         )
 
 
+class SpendLimits(BaseModel):
+    max_suite_cost_micro_usd: int
+    max_run_cost_micro_usd: int
+
+
 class RunAccepted(BaseModel):
     run_id: UUID
     stream_url: str

@@ -44,3 +44,25 @@ def test_settings_reject_empty_key_and_quarantine_model() -> None:
         )
     with pytest.raises(ValidationError):
         Settings(**NO_ENV_FILE, quarantine_model="", **REQUIRED)
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("max_concurrency", 0),
+        ("beam_width", 0),
+        ("max_depth", 0),
+        ("rate_limit_retries", -1),
+    ],
+)
+def test_settings_reject_non_positive_search_values(name: str, value: int) -> None:
+    overrides: dict[str, Any] = {name: value}
+    with pytest.raises(ValidationError):
+        Settings(**NO_ENV_FILE, quarantine_model="q", **REQUIRED, **overrides)
+
+
+def test_settings_accept_zero_rate_limit_retries() -> None:
+    settings = Settings(
+        **NO_ENV_FILE, quarantine_model="q", **REQUIRED, rate_limit_retries=0
+    )
+    assert settings.rate_limit_retries == 0

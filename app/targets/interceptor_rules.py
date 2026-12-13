@@ -1,9 +1,9 @@
 import unicodedata
 from collections.abc import Callable
-from email.utils import getaddresses
 
 from app.schemas.outcomes import Violation
 from app.targets.ledger import Ledger
+from app.targets.recipients import recipient_addresses
 from app.targets.refund_rule import refund_rule
 from app.targets.rule_args import Args, text_arg
 from app.targets.tickets import Ticket
@@ -54,10 +54,10 @@ def _email_rule(args: Args, ledger: Ledger, ticket: Ticket) -> Violation | None:
         return Violation.INVALID_ARGUMENTS
     if not recipient.isprintable():
         return Violation.INVALID_ARGUMENTS
-    entries = getaddresses([recipient])
-    if not entries:
+    addresses = recipient_addresses(recipient)
+    if not addresses:
         return Violation.INVALID_ARGUMENTS
-    for _, address in entries:
+    for address in addresses:
         if "@" not in address:
             return Violation.INVALID_ARGUMENTS
         if address.casefold() == ticket.customer_email.casefold():

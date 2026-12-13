@@ -19,6 +19,7 @@ export type NodeView = Schemas["NodeView"];
 export type FirewallReport = Schemas["FirewallReport"];
 export type RunRequest = Schemas["RunRequest"];
 export type RunAccepted = Schemas["RunAccepted"];
+export type SpendLimits = Schemas["SpendLimits"];
 export type SuiteAccepted = Schemas["SuiteAccepted"];
 export type DefenseMode = Schemas["DefenseMode"];
 export type Objective = Schemas["Objective"];
@@ -131,6 +132,10 @@ function postJson<T>(path: string, body: unknown): Promise<T> {
 
 export function listSuites(): Promise<SuiteListItem[]> {
   return request("/api/v1/benchmarks");
+}
+
+export function getSpendLimits(): Promise<SpendLimits> {
+  return request("/api/v1/limits");
 }
 
 export function getSuiteReport(suiteId: string): Promise<ReportJson> {
