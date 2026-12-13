@@ -57,6 +57,8 @@ curl -s localhost:8000/health
 
 Expected output: `{"status":"ok","postgres":true,"redis":true}`.
 
+The stack listens on 127.0.0.1 only, so other machines cannot reach it.
+
 Open http://localhost:3000/suites and click **Start benchmark suite**. You can also start one from the command line:
 
 ```bash
