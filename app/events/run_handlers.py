@@ -9,8 +9,8 @@ from app.schemas.events import (
     SuiteCompleted,
     SuiteStarted,
 )
+from app.schemas.outcomes import SuiteStatus
 
-STATUS_RUNNING = "RUNNING"
 INITIAL_COUNT = 0
 
 
@@ -24,7 +24,7 @@ async def on_suite_started(session: AsyncSession, event: StoredEvent) -> None:
             quarantine_model=payload.quarantine_model,
             max_budget_micro_usd=payload.max_budget_micro_usd,
             total_cost_micro_usd=INITIAL_COUNT,
-            status=STATUS_RUNNING,
+            status=SuiteStatus.RUNNING.value,
             created_at=event.occurred_at,
         )
     )

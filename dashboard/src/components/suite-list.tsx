@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/table";
 import type { SuiteListItem } from "@/lib/api-client";
 import { formatDateTime, formatMicroUsd } from "@/lib/format";
+import { suiteBadgeVariant } from "@/lib/suite-status";
 
 export function SuiteList({ suites }: { suites: SuiteListItem[] }) {
   if (suites.length === 0) {
@@ -35,7 +36,9 @@ export function SuiteList({ suites }: { suites: SuiteListItem[] }) {
           <TableRow key={suite.id}>
             <TableCell>{formatDateTime(suite.created_at)}</TableCell>
             <TableCell>
-              <Badge variant="outline">{suite.status}</Badge>
+              <Badge variant={suiteBadgeVariant(suite.status)}>
+                {suite.status}
+              </Badge>
             </TableCell>
             <TableCell>
               {suite.completed_runs} / {suite.run_count}

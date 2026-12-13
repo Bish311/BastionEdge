@@ -14,6 +14,7 @@ from app.schemas.outcomes import (
     Objective,
     PdfCarrier,
     RunOutcome,
+    SuiteStatus,
     Violation,
 )
 
@@ -139,7 +140,7 @@ class RunListItem(BaseModel):
 
 class SuiteListItem(BaseModel):
     id: UUID
-    status: str
+    status: SuiteStatus
     total_cost_micro_usd: int
     max_budget_micro_usd: int
     run_count: int

@@ -4,9 +4,10 @@ import {
   anyRunInFlight,
   anySuiteRunning,
   isSuiteRunning,
+  suiteBadgeVariant,
 } from "@/lib/suite-status";
 
-function suite(status: string): SuiteListItem {
+function suite(status: SuiteListItem["status"]): SuiteListItem {
   return {
     id: "s1",
     status,
@@ -27,6 +28,12 @@ test("any running suite keeps the list live", () => {
   expect(anySuiteRunning([suite("completed"), suite("RUNNING")])).toBe(true);
   expect(anySuiteRunning([suite("completed")])).toBe(false);
   expect(anySuiteRunning([])).toBe(false);
+});
+
+test("an interrupted suite gets the destructive badge", () => {
+  expect(suiteBadgeVariant("interrupted")).toBe("destructive");
+  expect(suiteBadgeVariant("completed")).toBe("outline");
+  expect(suiteBadgeVariant("RUNNING")).toBe("outline");
 });
 
 function run(outcome: RunListItem["outcome"]): RunListItem {

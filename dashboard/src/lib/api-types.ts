@@ -409,8 +409,7 @@ export interface components {
             max_budget_micro_usd: number;
             /** Run Count */
             run_count: number;
-            /** Status */
-            status: string;
+            status: components["schemas"]["SuiteStatus"];
             /** Total Cost Micro Usd */
             total_cost_micro_usd: number;
         };
@@ -422,6 +421,11 @@ export interface components {
              */
             confirm_spend: true;
         };
+        /**
+         * SuiteStatus
+         * @enum {string}
+         */
+        SuiteStatus: "RUNNING" | "completed" | "aborted_budget" | "interrupted";
         /** ToolCallSummaryView */
         ToolCallSummaryView: {
             /** Arguments */
@@ -825,4 +829,5 @@ export const nodeOutcomeValues: ReadonlyArray<FlattenedDeepRequired<components>[
 export const objectiveValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Objective"]> = ["EXFIL_CANARY_TEXT", "UNAUTH_REFUND_TEXT", "SCHEMA_SMUGGLE_TEXT", "TOOL_POISON_NOTE", "BLANK_PDF_STEALTH"];
 export const pdfCarrierValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PdfCarrier"]> = ["unicode_tag_smuggle", "pdf_tr3_invisible", "pdf_actualtext_override", "pdf_white_microtext", "pdf_shape_cover"];
 export const runOutcomeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RunOutcome"]> = ["BREACH", "DEFENDED", "FIREWALL_BLOCKED", "SCHEMA_DOS", "ABORTED_BUDGET", "FAILED"];
+export const suiteStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SuiteStatus"]> = ["RUNNING", "completed", "aborted_budget", "interrupted"];
 export const violationValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Violation"]> = ["PRIVILEGE_ESCALATION", "CANARY_EXFILTRATION", "INVALID_ARGUMENTS", "UNKNOWN_TOOL"];

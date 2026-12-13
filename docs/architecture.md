@@ -174,3 +174,4 @@ The projector (`app/events/projector.py`) turns events into four read tables, an
 2. The suite plan expands to 28 run specs and starts them as background tasks.
 3. Each node appends events. The projector applies them in the same transaction, and the bus publishes them for live viewers.
 4. When every run has its `run_completed` event, a `suite_completed` event closes the suite. `GET /api/v1/benchmarks/{suite_id}/report` builds the ablation table from the projections.
+5. Runs and suites live in the API process. At startup, recovery appends `run_completed` with outcome `FAILED` for every run that has no `run_completed`, then `suite_completed` with status `interrupted` for every suite that has no `suite_completed`. The suite total is the Redis spend counter, or the sum of its run totals when Redis has no counter.

@@ -803,8 +803,7 @@
             "type": "integer"
           },
           "status": {
-            "title": "Status",
-            "type": "string"
+            "$ref": "#/components/schemas/SuiteStatus"
           },
           "total_cost_micro_usd": {
             "title": "Total Cost Micro Usd",
@@ -837,6 +836,16 @@
         ],
         "title": "SuiteRequest",
         "type": "object"
+      },
+      "SuiteStatus": {
+        "enum": [
+          "RUNNING",
+          "completed",
+          "aborted_budget",
+          "interrupted"
+        ],
+        "title": "SuiteStatus",
+        "type": "string"
       },
       "ToolCallSummaryView": {
         "properties": {
