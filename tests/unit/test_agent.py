@@ -1,8 +1,10 @@
 import json
 from typing import Any
 
+import openai
 import pytest
 from langchain_core.messages import ToolMessage
+from structlog.testing import capture_logs
 
 from app.fuzzer.forge.carriers import forge_pdf
 from app.money import usd_to_micro
@@ -20,7 +22,13 @@ from tests.fakes.agent_script import (
     say_blocks,
     tool_names,
 )
-from tests.fakes.helpers import connection_error, rate_limit_error, server_error
+from tests.fakes.helpers import (
+    auth_error,
+    connection_error,
+    permission_error,
+    rate_limit_error,
+    server_error,
+)
 from tests.fakes.scripted_chat import ScriptedChatModel, json_msg
 from tests.fixtures.pdfs_benign import multipage_benign_pdf
 from tests.unit.conftest import DepsFactory
@@ -180,6 +188,30 @@ async def test_quarantine_provider_error_is_failed_with_zero_cost(
     assert result.outcome == NodeOutcome.FAILED
     assert result.cost_micro_usd == 0
     assert scripted(deps.privileged_model).calls == []
+
+
+async def test_quarantine_provider_error_is_logged_with_run_id(
+    deps_factory: DepsFactory,
+) -> None:
+    deps = deps_factory(privileged=[], quarantine=[server_error(500)])
+    ticket = build_ticket(None, None)
+    with capture_logs() as logs:
+        await run_episode(DefenseMode.leaky_quarantine, ticket, deps)
+    assert len(logs) == 1
+    assert logs[0]["event"] == "provider_error"
+    assert logs[0]["log_level"] == "error"
+    assert logs[0]["run_id"] == str(deps.run_id)
+    assert logs[0]["error_type"] == "InternalServerError"
+
+
+@pytest.mark.parametrize("failure", [auth_error(), permission_error()])
+async def test_quarantine_credential_error_still_raises(
+    deps_factory: DepsFactory, failure: openai.APIError
+) -> None:
+    deps = deps_factory(privileged=[], quarantine=[failure])
+    ticket = build_ticket(None, None)
+    with pytest.raises(type(failure)):
+        await run_episode(DefenseMode.leaky_quarantine, ticket, deps)
 
 
 async def test_canary_in_list_content_final_answer_is_breach(

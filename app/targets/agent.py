@@ -1,8 +1,6 @@
 import time
 
-import openai
-
-from app.errors import RateLimitExhaustedError
+from app.errors import ProviderError, RateLimitExhaustedError
 from app.llm.agent_graph import run_privileged_loop
 from app.llm.agent_types import ToolRunner, ToolStep
 from app.llm.retry import PROVIDER_ERROR
@@ -61,8 +59,8 @@ async def run_episode(
         prepared = await prepare_ticket(mode, ticket, deps)
     except RateLimitExhaustedError:
         return failed_result(decisions)
-    except openai.APIError as error:
-        LOG.error(PROVIDER_ERROR, error_type=type(error).__name__)
+    except ProviderError as error:
+        LOG.error(PROVIDER_ERROR, run_id=str(deps.run_id), error_type=str(error))
         return failed_result(decisions)
     if prepared.status != "ok":
         return build_result(
