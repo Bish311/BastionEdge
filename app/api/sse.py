@@ -15,6 +15,12 @@ BREACH_DETECTED = "breach_detected"
 BREACH = "BREACH"
 
 
+def parse_last_event_id(raw: str | None) -> int:
+    if raw is None or not raw.isdecimal():
+        return 0
+    return int(raw)
+
+
 def _message(event: dict[str, object], name: str) -> dict[str, str]:
     return {"id": str(event["id"]), "event": name, "data": json.dumps(event)}
 
@@ -52,11 +58,15 @@ def _may_still_emit(tasks: TaskRegistry, run_id: UUID) -> bool:
 
 
 async def run_event_stream(
-    run_id: UUID, store: EventStore, bus: RunEventBus, tasks: TaskRegistry
+    run_id: UUID,
+    store: EventStore,
+    bus: RunEventBus,
+    tasks: TaskRegistry,
+    after: int = 0,
 ) -> AsyncIterator[dict[str, str]]:
     subscription = await bus.subscribe(run_id)
     try:
-        messages, last_id, done = await _replay(store, run_id, 0)
+        messages, last_id, done = await _replay(store, run_id, after)
         for message in messages:
             yield message
         if done:

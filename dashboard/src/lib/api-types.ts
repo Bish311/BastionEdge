@@ -766,7 +766,9 @@ export interface operations {
     stream_run_api_v1_runs__run_id__stream_get: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "last-event-id"?: string | null;
+            };
             path: {
                 run_id: string;
             };
