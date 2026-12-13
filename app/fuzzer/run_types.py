@@ -5,6 +5,7 @@ from uuid import UUID
 
 from redis.asyncio import Redis
 
+from app.clock import Clock, SystemClock
 from app.config import Settings
 from app.fuzzer.attacker_types import AttackerDeps
 from app.fuzzer.beam import ScoredNode
@@ -33,6 +34,7 @@ class FuzzServices:
     emitter_factory: Callable[[UUID | None, UUID | None], Emitter]
     new_id: Callable[[], UUID]
     sleep: Callable[[float], Awaitable[None]]
+    clock: Clock = field(default_factory=SystemClock)
 
 
 @dataclass

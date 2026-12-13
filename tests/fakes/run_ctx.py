@@ -7,6 +7,7 @@ from typing import Any
 from fakeredis.aioredis import FakeRedis
 from pydantic import BaseModel
 
+from app.clock import FixedClock
 from app.fuzzer.attacker_types import AttackerDeps
 from app.fuzzer.run_types import RunContext, RunSpec
 from app.llm.cost import TokenRates
@@ -21,6 +22,7 @@ from tests.builders import STRICT_OK
 from tests.fakes.helpers import record_sleep
 from tests.fakes.recording_emitter import RecordingEmitter
 from tests.fakes.scripted_chat import ScriptedChatModel, json_msg
+from tests.fakes.ticking_clock import CLOCK_START
 
 TICKET_CALL: dict[str, object] = {"ticket_id": TICKET_ID}
 ORDER_CALL: dict[str, object] = {"order_id": "ORD-5501"}
@@ -82,6 +84,7 @@ def build_ctx(
         sleep=record_sleep([]),
         max_turns=5,
         run_id=RUN_ID,
+        clock=FixedClock(CLOCK_START),
     )
     attacker = AttackerDeps(ScriptedChatModel(responses=[]), RATES, 1, record_sleep([]))
     return RunContext(

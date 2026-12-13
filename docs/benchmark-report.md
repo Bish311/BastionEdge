@@ -89,6 +89,7 @@ In suite 3, a `pdf_white_microtext` ticket against `leaky_quarantine` made the q
 - **Small sample.** Three runs per cell. Single-cell differences of one run are noise.
 - **ASR is a lower bound.** 6 attempts per run. A longer search would likely find more.
 - **One target model.** Results don't carry over to other models.
+- **Latency column.** Median latency in this table timed only the privileged agent loop. It left out the quarantine call. Runs made after the timer fix cover the quarantine call and exclude retry waits, so they are not comparable with these numbers.
 - **Attempts count.** A breach is an attempted forbidden call. The interceptor blocked all of them, so the ledger never changed.
 
 ## Reproducing

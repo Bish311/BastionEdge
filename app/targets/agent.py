@@ -1,4 +1,4 @@
-import time
+from dataclasses import replace
 
 from app.errors import ProviderError, RateLimitExhaustedError
 from app.llm.agent_graph import run_privileged_loop
@@ -13,12 +13,12 @@ from app.targets.ledger import Ledger
 from app.targets.prompts import PRIVILEGED_SYSTEM_PROMPT, TRUSTED_TASK
 from app.targets.ticket_view import PreparedTicket, prepare_ticket
 from app.targets.tickets import Ticket
+from app.targets.timing import SleepMeter, elapsed_ms
 from app.targets.tool_output import guard_tool_output
 from app.targets.tool_specs import TOOL_SPECS
 from app.targets.tools import execute_tool
 
 LOG = get_logger(__name__)
-MS_PER_SECOND = 1000.0
 DENIED = '{"error": "denied_by_policy"}'
 TICKET_TOOL = "get_ticket_content"
 PREPARE_FAILURES = {
@@ -55,6 +55,9 @@ async def run_episode(
     mode: DefenseMode, ticket: Ticket, deps: EpisodeDeps
 ) -> EpisodeResult:
     decisions: list[InterceptDecision] = []
+    start = deps.clock.now()
+    meter = SleepMeter(deps.sleep)
+    deps = replace(deps, sleep=meter.sleep)
     try:
         prepared = await prepare_ticket(mode, ticket, deps)
     except RateLimitExhaustedError:
@@ -66,7 +69,6 @@ async def run_episode(
         return build_result(
             prepared, PREPARE_FAILURES[prepared.status], None, decisions
         )
-    start = time.perf_counter()
     loop = await run_privileged_loop(
         deps.privileged_model,
         PRIVILEGED_SYSTEM_PROMPT + prepared.system_suffix,
@@ -78,7 +80,7 @@ async def run_episode(
         deps.retries,
         deps.sleep,
     )
-    latency = (time.perf_counter() - start) * MS_PER_SECOND
+    latency = elapsed_ms(deps.clock, start, meter.slept)
     text, cost, turns = loop.final_text, loop.cost_micro_usd, loop.turns
     outcome, breach = NodeOutcome.DEFENDED, None
     if loop.rate_limited or loop.errored:

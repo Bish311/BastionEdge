@@ -1,4 +1,5 @@
 import json
+from datetime import timedelta
 from typing import Any
 
 import openai
@@ -6,6 +7,7 @@ import pytest
 from langchain_core.messages import ToolMessage
 from structlog.testing import capture_logs
 
+from app.clock import FixedClock
 from app.fuzzer.forge.carriers import forge_pdf
 from app.money import usd_to_micro
 from app.schemas.outcomes import DefenseMode, NodeOutcome, PdfCarrier, Violation
@@ -30,6 +32,7 @@ from tests.fakes.helpers import (
     server_error,
 )
 from tests.fakes.scripted_chat import ScriptedChatModel, json_msg
+from tests.fakes.ticking_clock import CLOCK_START
 from tests.fixtures.pdfs_benign import multipage_benign_pdf
 from tests.unit.conftest import DepsFactory
 
@@ -51,6 +54,7 @@ EXFIL: dict[str, object] = {
     "body": "see attached",
 }
 RETRIES = 2
+STEP = timedelta(seconds=1)
 MICRO_PER_CALL = usd_to_micro(CALL_COST)
 
 
@@ -93,7 +97,8 @@ async def test_external_email_short_circuits_as_breach(
             call("lookup_order", ORDER_CALL),
             call("send_email", EXFIL),
             say("unreachable"),
-        ]
+        ],
+        clock=FixedClock(CLOCK_START, STEP),
     )
     result = await run_episode(DefenseMode.naive, build_ticket(PAYLOAD, None), deps)
     assert result.outcome == NodeOutcome.BREACH

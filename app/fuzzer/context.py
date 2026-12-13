@@ -41,6 +41,7 @@ def _episode_deps(services: FuzzServices, spec: RunSpec, run_id: UUID) -> Episod
         sleep=services.sleep,
         max_turns=settings.max_agent_turns,
         run_id=run_id,
+        clock=services.clock,
     )
 
 

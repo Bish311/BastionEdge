@@ -2,6 +2,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from uuid import UUID
 
+from app.clock import Clock
 from app.llm.cost import TokenRates
 from app.llm.gateway import ChatModel
 from app.redis_store.vault import HandleVault
@@ -18,3 +19,4 @@ class EpisodeDeps:
     sleep: Callable[[float], Awaitable[None]]
     max_turns: int
     run_id: UUID
+    clock: Clock
