@@ -39,6 +39,8 @@ async def _replay(
     last_id = after
     for stored in await store.read_run(run_id):
         if stored.id <= after:
+            if stored.id == after and stored.event_type == EventType.run_completed:
+                return messages, after, True
             continue
         last_id = stored.id
         messages.extend(to_sse_messages(stored_to_event(stored)))

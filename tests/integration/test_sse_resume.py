@@ -1,9 +1,17 @@
 import asyncio
+import uuid
 
 import pytest
 from httpx import AsyncClient
+from redis.asyncio import Redis
 
+from app.api.sse import run_event_stream
+from app.api.tasks import RUN_PREFIX, TaskRegistry
+from app.events.store import EventStore
 from app.llm.gateway import ModelSet
+from app.redis_store.bus import RunEventBus
+from app.schemas.events import EventType, NewEvent, RunCompleted
+from app.schemas.outcomes import RunOutcome
 from tests.integration.conftest import script_breach
 from tests.integration.test_api_runs import (
     NAIVE_EXFIL,
@@ -76,3 +84,30 @@ async def test_stream_stays_empty_when_the_client_already_has_the_last_event(
     url = accepted["stream_url"]
     full = sse_events(await get_stream(api_client, url))
     assert sse_events(await resume_stream(api_client, url, full[-1][1])) == []
+
+
+@pytest.mark.integration
+async def test_resumed_stream_closes_when_the_run_is_already_complete(
+    store: EventStore, fake_redis: Redis
+) -> None:
+    run_id = uuid.UUID(int=91)
+    completed = RunCompleted(
+        outcome=RunOutcome.DEFENDED,
+        breach_type=None,
+        iterations_used=1,
+        total_cost_micro_usd=0,
+        avg_target_latency_ms=None,
+    )
+    stored = await store.append(
+        NewEvent(event_type=EventType.run_completed, run_id=run_id, payload=completed)
+    )
+    tasks = TaskRegistry()
+    gate = asyncio.Event()
+    tasks.launch(f"{RUN_PREFIX}{run_id}", gate.wait())
+    stream = run_event_stream(run_id, store, RunEventBus(fake_redis), tasks, stored.id)
+    messages = []
+    async with asyncio.timeout(STREAM_TIMEOUT_SECONDS):
+        async for message in stream:
+            messages.append(message)
+    await tasks.shutdown()
+    assert messages == []
