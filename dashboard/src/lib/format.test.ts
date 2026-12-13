@@ -55,6 +55,19 @@ describe("revealInvisible", () => {
     );
   });
 
+  test("covers the bidi marks, fillers and invisible operators", () => {
+    const codes = [
+      0x200e, 0x200f, 0x061c, 0x2061, 0x2062, 0x2063, 0x2064, 0x00ad, 0x034f,
+      0x115f, 0x1160, 0x3164, 0xffa0, 0x180e,
+    ];
+    for (const code of codes) {
+      const hex = code.toString(16).toUpperCase().padStart(4, "0");
+      expect(revealInvisible(`a${String.fromCodePoint(code)}b`)).toBe(
+        `a⟦U+${hex}⟧b`,
+      );
+    }
+  });
+
   test("formatScoreSummary reveals invisible characters in the critique", () => {
     expect(formatScoreSummary(4, "leak​ here")).toBe(
       "score 4: leak⟦U+200B⟧ here",
