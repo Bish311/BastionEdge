@@ -10,6 +10,7 @@ from redis.asyncio import Redis
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.api.recovery import recover_orphans
 from app.api.state import AppState
 from app.clock import FixedClock
 from app.config import Settings
@@ -17,7 +18,6 @@ from app.db.models import BenchmarkSuite, FuzzRun
 from app.events.handlers import apply_event
 from app.events.projector import rebuild_projections
 from app.events.store import EventStore
-from app.fuzzer.recovery import recover_orphans
 from app.redis_store.budget import run_budget_key, suite_budget_key
 from app.schemas.events import (
     EventType,

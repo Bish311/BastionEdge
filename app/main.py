@@ -12,9 +12,9 @@ from app.api import (
     routes_runs,
 )
 from app.api.body_limit import BodyLimitMiddleware
+from app.api.recovery import recover_orphans
 from app.api.state import StateFactory, build_state
 from app.config import get_settings
-from app.fuzzer.recovery import recover_orphans
 from app.log_setup import configure_logging
 
 CORS_METHODS = ["GET", "POST"]

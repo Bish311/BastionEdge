@@ -4,14 +4,14 @@ from uuid import UUID
 from redis.exceptions import RedisError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.api.tasks import RUN_PREFIX, SUITE_PREFIX, TaskRegistry
-from app.fuzzer.recovery_queries import (
+from app.api.recovery_queries import (
     OpenRun,
     open_runs,
     open_suites,
     sum_run_costs,
     tally_nodes,
 )
+from app.api.tasks import RUN_PREFIX, SUITE_PREFIX, TaskRegistry
 from app.fuzzer.run_types import FuzzServices
 from app.log_setup import get_logger
 from app.redis_store.budget import run_budget_key, suite_budget_key
