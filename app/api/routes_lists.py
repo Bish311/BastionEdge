@@ -12,6 +12,7 @@ from app.schemas.api import (
     ModeMetricsView,
     ReportJson,
     RunListItem,
+    SpendLimits,
     SuiteListItem,
     TranscriptView,
 )
@@ -33,6 +34,14 @@ async def get_runs(
 ) -> list[RunListItem]:
     async with state.session_factory() as session:
         return await list_runs(session, suite_id, limit, offset)
+
+
+@router.get("/api/v1/limits")
+async def get_limits(state: StateDep) -> SpendLimits:
+    return SpendLimits(
+        max_suite_cost_micro_usd=state.settings.max_suite_cost_micro_usd,
+        max_run_cost_micro_usd=state.settings.max_run_cost_micro_usd,
+    )
 
 
 @router.get("/api/v1/benchmarks")

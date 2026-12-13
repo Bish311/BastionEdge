@@ -89,6 +89,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Limits */
+        get: operations["get_limits_api_v1_limits_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/runs": {
         parameters: {
             query?: never;
@@ -381,6 +398,13 @@ export interface components {
             /** Total Cost Micro Usd */
             total_cost_micro_usd: number | null;
         };
+        /** SpendLimits */
+        SpendLimits: {
+            /** Max Run Cost Micro Usd */
+            max_run_cost_micro_usd: number;
+            /** Max Suite Cost Micro Usd */
+            max_suite_cost_micro_usd: number;
+        };
         /** SuiteAccepted */
         SuiteAccepted: {
             /** Report Url */
@@ -658,6 +682,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_limits_api_v1_limits_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpendLimits"];
                 };
             };
         };
