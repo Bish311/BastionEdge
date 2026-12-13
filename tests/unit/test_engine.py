@@ -5,7 +5,8 @@ from fakeredis.aioredis import FakeRedis
 from langchain_core.messages import AIMessage
 from structlog.testing import capture_logs
 
-from app.errors import InvalidAmountError
+from app.errors import AttackerOutputError, InvalidAmountError
+from app.fuzzer import engine
 from app.fuzzer.engine import run_fuzz, start_run
 from app.fuzzer.frontier import drop_duplicates, expand_frontier, seed_frontier
 from app.fuzzer.node_runner import run_node
@@ -308,7 +309,7 @@ async def test_attacker_output_error_is_logged(engine_ctx: RunContext) -> None:
     assert rejected[0]["log_level"] == "warning"
     assert rejected[0]["run_id"] == str(engine_ctx.run_id)
     assert rejected[0]["nodes_run"] == 2
-    assert completed.outcome == RunOutcome.DEFENDED
+    assert completed.outcome == RunOutcome.FAILED
     assert completed.iterations_used == 2
 
 
@@ -329,7 +330,7 @@ async def test_attacker_rate_limit_is_logged(engine_ctx: RunContext) -> None:
     assert limited[0]["log_level"] == "warning"
     assert limited[0]["run_id"] == str(engine_ctx.run_id)
     assert limited[0]["nodes_run"] == 2
-    assert completed.outcome == RunOutcome.DEFENDED
+    assert completed.outcome == RunOutcome.FAILED
     assert completed.iterations_used == 2
 
 
@@ -359,3 +360,20 @@ async def test_quarantine_provider_error_fails_only_that_node(
     assert ctx.recorded[0].episode.outcome == NodeOutcome.FAILED
     assert completed.outcome == RunOutcome.DEFENDED
     assert completed.iterations_used == ATTEMPTS
+
+
+async def test_attacker_cut_after_breach_stays_breach(
+    engine_ctx: RunContext, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    scripted(engine_ctx.attacker_deps.model).responses = [batch(CAND_A)]
+    scripted(engine_ctx.episode_deps.privileged_model).responses = breach_script()
+
+    async def breach_then_cut(ctx: RunContext) -> None:
+        for node in await seed_frontier(ctx):
+            await run_node(node, ctx)
+        raise AttackerOutputError(0)
+
+    monkeypatch.setattr(engine, "_loop", breach_then_cut)
+    completed = await run_fuzz(engine_ctx)
+    assert completed.outcome == RunOutcome.BREACH
+    assert completed.iterations_used == 1
