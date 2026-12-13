@@ -18,7 +18,7 @@ from app.events.handlers import apply_event
 from app.events.projector import rebuild_projections
 from app.events.store import EventStore
 from app.fuzzer.recovery import recover_orphans
-from app.redis_store.budget import suite_budget_key
+from app.redis_store.budget import run_budget_key, suite_budget_key
 from app.schemas.events import (
     EventType,
     NewEvent,
@@ -33,6 +33,7 @@ from tests.integration.conftest import open_app
 from tests.integration.projections import snapshot_projections
 
 SPENT_IN_REDIS = 500
+RUN_SPENT_IN_REDIS = 700
 NODE_COST = 120
 DONE_COST = 240
 SUITE_REDIS = uuid.UUID(int=101)
@@ -165,6 +166,7 @@ async def restarted_app(
     if seed_url is not None:
         redis = Redis.from_url(seed_url)
         await redis.set(suite_budget_key(SUITE_REDIS), SPENT_IN_REDIS)
+        await redis.set(run_budget_key(RUN_IN_REDIS_SUITE), RUN_SPENT_IN_REDIS)
         await redis.aclose()
     live = settings.model_copy(
         update={"database_url": pg_db_url, "redis_url": redis_url}
@@ -211,6 +213,7 @@ async def test_startup_fails_open_runs_and_leaves_closed_ones(
     assert runs[RUN_LONE].iterations_used == 2
     assert runs[RUN_LONE].total_cost_micro_usd == 2 * NODE_COST
     assert runs[RUN_IN_REDIS_SUITE].outcome == RunOutcome.FAILED
+    assert runs[RUN_IN_REDIS_SUITE].total_cost_micro_usd == RUN_SPENT_IN_REDIS
     assert runs[RUN_SUMMED_DONE].outcome == RunOutcome.DEFENDED
     assert runs[RUN_SUMMED_DONE].total_cost_micro_usd == DONE_COST
     assert runs[RUN_SUITE_DONE].outcome == RunOutcome.DEFENDED
@@ -298,3 +301,30 @@ async def test_startup_recovers_while_redis_is_down(
     assert runs[RUN_LONE].outcome == RunOutcome.FAILED
     assert suites[SUITE_REDIS].status == "interrupted"
     assert suites[SUITE_REDIS].total_cost_micro_usd == NODE_COST
+
+
+@pytest.mark.integration
+async def test_second_recovery_closes_nothing_twice(
+    settings: Settings,
+    pg_db_url: str,
+    redis_url: str,
+    session_factory: async_sessionmaker[AsyncSession],
+    fixed_clock: FixedClock,
+) -> None:
+    async with restarted_app(
+        settings, pg_db_url, redis_url, session_factory, fixed_clock, redis_url
+    ) as app:
+        state: AppState = app.state.bastion
+        await recover_orphans(session_factory, state.services, state.tasks)
+        events = await state.store.read_all()
+    run_closes: dict[uuid.UUID | None, int] = {}
+    suite_closes: dict[uuid.UUID | None, int] = {}
+    for event in events:
+        if event.event_type == EventType.run_completed:
+            run_closes[event.run_id] = run_closes.get(event.run_id, 0) + 1
+        if event.event_type == EventType.suite_completed:
+            suite_closes[event.suite_id] = suite_closes.get(event.suite_id, 0) + 1
+    assert set(run_closes.values()) == {1}
+    assert set(suite_closes.values()) == {1}
+    assert len(run_closes) == 4
+    assert len(suite_closes) == 3
