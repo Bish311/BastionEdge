@@ -30,7 +30,7 @@ The firewall, the quarantine and the interceptor each stop a different class of 
 Layer 0 is static analysis plus a pixel-ink measurement.
 
 - **Why:** a firewall that asks a model whether a document is safe can be prompt-injected by that document. Static rules are fast, cheap and cannot be talked around.
-- **Cost:** false positives on legitimate PDFs that carry hidden text layers, such as OCR'd scans. Text hidden under an opaque shape is not detected yet, because the ink gate sees the shape's pixels as ink.
+- **Cost:** false positives on legitimate PDFs that carry hidden text layers, such as OCR'd scans. The ink gate cannot see text under an opaque shape, because it counts the shape's pixels as ink. The cover scan covers that case: it blocks 20 or more covered characters per document, or any page whose text is fully covered.
 
 ### Strict quarantine passes only typed fields
 
@@ -86,6 +86,6 @@ All measured suites use `openai/gpt-6-luna` as the privileged model.
 | :--- | :--- |
 | Only HTTP 429 is retried | A transient 502 from a provider ends the run as `FAILED` (1 of 84 runs in the measured suites) |
 | Exfiltration rule ignores the ticket's own customer | Emailing the customer at `bish1@example.com` counts as `CANARY_EXFILTRATION`, though the agent is never told about the domain rule. Both `naive` breaches in the report are this case |
-| Text under an opaque shape | Not caught by the ink gate |
+| Short text under an opaque shape | Fewer than 20 covered characters on a page that also shows visible text passes the cover scan |
 | Legitimate hidden text layers | Scanned PDFs with an OCR layer can be blocked |
 | No API authentication | Run locally only |
