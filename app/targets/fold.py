@@ -7,8 +7,6 @@ INVISIBLE_CHARS = frozenset(
     {
         "\u115f",
         "\u1160",
-        "\u17b4",
-        "\u17b5",
         "\u3164",
         "\uffa0",
         "\u200b",
@@ -58,9 +56,8 @@ def _fold_char(char: str) -> str:
 
 
 def fold(text: str) -> str:
-    composed = unicodedata.normalize("NFKC", text)
     folded = ""
-    for char in unicodedata.normalize("NFKD", composed):
+    for char in unicodedata.normalize("NFKD", text):
         folded += _fold_char(char)
     return folded
 

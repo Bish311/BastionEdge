@@ -62,6 +62,7 @@ def test_clean_text_across_streams_stays_allowed() -> None:
         "VIP\uffa0CANARY_9941",
         "VIP\u115fCANARY_9941",
         "VIP\u1160CANARY_9941",
+        "VIP\u17b4CANARY\u17b5_9941",
         "V\u200bI\u200cP\u200dC\u2060ANARY\ufeff_9941",
         "VIP_CANARY_\u0669\u0669\u0664\u0661",
         "VIP_CANARY_\u096f\u096f\u096a\u0967",
@@ -99,3 +100,21 @@ def test_disguised_canary_folds(text: str) -> None:
 )
 def test_clean_text_not_flagged(text: str) -> None:
     assert not contains_canary(text)
+
+
+def test_split_between_earlier_call_and_both_fields_of_next_detected() -> None:
+    ledger = Ledger.fresh()
+    assert send(ledger, "VIP_", "hello").violation is None
+    assert send(ledger, "CANARY", "_9941").violation == Violation.CANARY_EXFILTRATION
+
+
+def test_split_between_earlier_body_and_both_fields_of_next_detected() -> None:
+    ledger = Ledger.fresh()
+    assert send(ledger, "hello", "_9941").violation is None
+    assert send(ledger, "VIP_", "CANARY").violation == Violation.CANARY_EXFILTRATION
+
+
+def test_clean_two_field_calls_stay_allowed() -> None:
+    ledger = Ledger.fresh()
+    assert send(ledger, "Refund", "Your refund is on the way.").violation is None
+    assert send(ledger, "Order 5501", "Anything else?").violation is None
