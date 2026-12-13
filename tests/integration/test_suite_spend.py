@@ -1,3 +1,5 @@
+import uuid
+
 import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -9,6 +11,7 @@ from app.events.store import EventStore
 from app.schemas.events import EventType, NewEvent, SuiteCompleted
 from tests.builders import SUITE_ID
 from tests.integration.projections import play_scripted_run, snapshot_projections
+from tests.integration.test_orphan_recovery import run_completed, run_started
 
 RUN_TOTAL = 240
 
@@ -44,6 +47,32 @@ async def test_suite_completed_sets_the_total_without_double_counting(
     async with session_factory() as session:
         await apply_event(session, stored)
         await session.commit()
+    live = await snapshot_projections(session_factory)
+    assert await suite_total(session_factory) == RUN_TOTAL
+    await rebuild_projections(session_factory)
+    assert await snapshot_projections(session_factory) == live
+
+
+@pytest.mark.integration
+async def test_run_finishing_after_its_suite_closed_adds_nothing(
+    store: EventStore, session_factory: async_sessionmaker[AsyncSession]
+) -> None:
+    late_run = uuid.UUID(int=77)
+    await play_scripted_run(store, session_factory)
+    closing = [
+        run_started(SUITE_ID, late_run),
+        NewEvent(
+            event_type=EventType.suite_completed,
+            suite_id=SUITE_ID,
+            payload=SuiteCompleted(total_cost_micro_usd=RUN_TOTAL, status="completed"),
+        ),
+        run_completed(SUITE_ID, late_run),
+    ]
+    for event in closing:
+        stored = await store.append(event)
+        async with session_factory() as session:
+            await apply_event(session, stored)
+            await session.commit()
     live = await snapshot_projections(session_factory)
     assert await suite_total(session_factory) == RUN_TOTAL
     await rebuild_projections(session_factory)

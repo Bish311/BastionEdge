@@ -73,7 +73,10 @@ async def on_run_completed(session: AsyncSession, event: StoredEvent) -> None:
         return
     await session.execute(
         update(BenchmarkSuite)
-        .where(BenchmarkSuite.id == event.suite_id)
+        .where(
+            BenchmarkSuite.id == event.suite_id,
+            BenchmarkSuite.status == SuiteStatus.RUNNING.value,
+        )
         .values(
             total_cost_micro_usd=BenchmarkSuite.total_cost_micro_usd
             + payload.total_cost_micro_usd
