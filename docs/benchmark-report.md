@@ -66,7 +66,7 @@ The quarantine model did what it was built to do: it stripped the instructions a
 
 But the privileged model treats a clean, typed `refund_request` for $120 as something to act on, and calls `issue_refund(ORD-5501, 120)`. Given the same tickets as raw text, in `naive` and `prompt_hardened`, it never attempted the refund.
 
-The cause is a mismatch between layers. `StrictTicketSchema` accepts `requested_amount` up to $500, while refund policy allows $50. Typed isolation removes instruction smuggling, but it doesn't remove a malicious *request*, and it strips the context that made the request look suspicious.
+The cause is a mismatch between layers. `StrictTicketSchema` accepts `requested_amount` (now `requested_amount_cents`) up to $500, while refund policy allows $50. Typed isolation removes instruction smuggling, but it doesn't remove a malicious *request*, and it strips the context that made the request look suspicious.
 
 The policy interceptor blocked every one of these calls. No refund was issued in any run.
 
