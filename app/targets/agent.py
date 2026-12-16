@@ -39,6 +39,7 @@ def _tool_runner(
     async def run(name: str, args: dict[str, object]) -> ToolStep:
         decision = check_tool_call(name, args, ledger, ticket)
         decisions.append(decision)
+        await deps.on_decision(decision)
         if decision.is_breach:
             return ToolStep("", True)
         if decision.was_blocked:
