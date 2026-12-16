@@ -13,6 +13,9 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    op.execute(
+        "DELETE FROM tool_audit_logs WHERE node_id NOT IN (SELECT id FROM attack_nodes)"
+    )
     op.create_foreign_key(
         CONSTRAINT, "tool_audit_logs", "attack_nodes", ["node_id"], ["id"]
     )
