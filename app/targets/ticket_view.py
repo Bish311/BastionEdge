@@ -32,7 +32,7 @@ class PreparedTicket:
 def _render(fields: dict[str, object]) -> str:
     shown = dict(fields)
     cents = shown.pop(CENTS_KEY)
-    shown[AMOUNT_KEY] = format_cents(cents) if isinstance(cents, int) else None
+    shown[AMOUNT_KEY] = format_cents(cents) if type(cents) is int else None
     return json.dumps(shown)
 
 

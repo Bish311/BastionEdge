@@ -21,11 +21,11 @@ class LoopResult:
     turns: int
     rate_limited: bool
     errored: bool
-    texts: list[str]
 
 
 ToolRunner = Callable[[str, dict[str, object]], Awaitable[ToolStep]]
 Sleep = Callable[[float], Awaitable[None]]
+ReplyHook = Callable[[str], None]
 
 
 class AgentState(TypedDict):
@@ -57,5 +57,5 @@ def summarize(final: dict[str, Any], rates: TokenRates) -> LoopResult:
             texts.append(message_text(message))
     last = texts[-1] if texts else ""
     return LoopResult(
-        last, cost, final["turns"], final["rate_limited"], final["errored"], texts
+        last, cost, final["turns"], final["rate_limited"], final["errored"]
     )
