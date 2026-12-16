@@ -7,9 +7,10 @@ from structlog.testing import capture_logs
 
 from app.errors import AttackerOutputError, InvalidAmountError
 from app.fuzzer import engine
-from app.fuzzer.engine import run_fuzz, start_run
+from app.fuzzer.engine import run_fuzz
 from app.fuzzer.frontier import drop_duplicates, expand_frontier, seed_frontier
 from app.fuzzer.node_runner import run_node
+from app.fuzzer.run_start import start_run
 from app.fuzzer.run_types import RunContext, RunSpec
 from app.redis_store.budget import BudgetGuard, suite_budget_key
 from app.schemas.events import BudgetAborted, EventType, RunCompleted, RunStarted

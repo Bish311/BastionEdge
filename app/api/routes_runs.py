@@ -12,7 +12,8 @@ from app.api.tasks import RUN_PREFIX
 from app.db.models import FuzzRun
 from app.errors import RegistryClosedError
 from app.fuzzer.context import make_run_context
-from app.fuzzer.engine import run_fuzz, start_run
+from app.fuzzer.engine import run_fuzz
+from app.fuzzer.run_start import start_run
 from app.schemas.api import RunAccepted, RunDetail, RunRequest
 
 PING_SECONDS = 15
