@@ -4,7 +4,6 @@ import uuid
 
 import pytest
 from httpx import AsyncClient
-
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.events.projector import rebuild_projections
