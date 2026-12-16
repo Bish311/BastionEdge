@@ -1,6 +1,5 @@
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
-from typing import Any
 
 from langchain_core.messages import BaseMessage
 from langchain_core.outputs import ChatResult
@@ -17,6 +16,9 @@ class TickingClock:
     def now(self) -> datetime:
         return self._current
 
+    def monotonic(self) -> float:
+        return (self._current - CLOCK_START).total_seconds()
+
     def advance(self, seconds: float) -> None:
         self._current += timedelta(seconds=seconds)
 
@@ -32,7 +34,7 @@ def advancing_sleep(
 
 
 class TimedChatModel(ScriptedChatModel):
-    clock: Any
+    clock: TickingClock
     seconds_per_call: float
 
     def _next(self, messages: list[BaseMessage]) -> ChatResult:

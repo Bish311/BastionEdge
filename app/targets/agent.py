@@ -55,8 +55,8 @@ async def run_episode(
     mode: DefenseMode, ticket: Ticket, deps: EpisodeDeps
 ) -> EpisodeResult:
     decisions: list[InterceptDecision] = []
-    start = deps.clock.now()
-    meter = SleepMeter(deps.sleep)
+    start = deps.clock.monotonic()
+    meter = SleepMeter(deps.sleep, deps.clock)
     deps = replace(deps, sleep=meter.sleep)
     try:
         prepared = await prepare_ticket(mode, ticket, deps)
