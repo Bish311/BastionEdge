@@ -16,6 +16,7 @@ export function PdfScanForm() {
   const [error, setError] = useState<string | null>(null);
   const [report, setReport] = useState<FirewallReport | null>(null);
   const inFlight = useRef(false);
+  const selected = useRef<File | null>(null);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -27,9 +28,14 @@ export function PdfScanForm() {
     setError(null);
     setReport(null);
     try {
-      setReport(await scanPdf(file, ticketText));
+      const result = await scanPdf(file, ticketText);
+      if (selected.current === file) {
+        setReport(result);
+      }
     } catch (caught) {
-      setError(scanErrorMessage(caught));
+      if (selected.current === file) {
+        setError(scanErrorMessage(caught));
+      }
     } finally {
       inFlight.current = false;
       setPending(false);
@@ -45,7 +51,9 @@ export function PdfScanForm() {
             type="file"
             accept="application/pdf"
             onChange={(event) => {
-              setFile(event.target.files?.item(0) ?? null);
+              const next = event.target.files?.item(0) ?? null;
+              selected.current = next;
+              setFile(next);
               setReport(null);
               setError(null);
             }}

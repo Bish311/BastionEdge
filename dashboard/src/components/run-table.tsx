@@ -12,10 +12,9 @@ import {
 import type { RunListItem } from "@/lib/api-client";
 import { formatDateTime, formatMicroUsd } from "@/lib/format";
 import { MODE_LABELS } from "@/lib/mode-labels";
+import { FIRST_PAGE } from "@/lib/pagination";
 
 const MISSING = "—";
-
-const FIRST_PAGE = 1;
 
 export function RunTable({
   runs,
