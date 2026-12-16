@@ -10,7 +10,7 @@ import {
   YAxis,
 } from "recharts";
 import type { ModeMetricsView } from "@/lib/api-client";
-import { formatMs, formatPct } from "@/lib/format";
+import { formatLatency, formatPct } from "@/lib/format";
 
 const CHART_HEIGHT = 240;
 const PCT_DOMAIN: [number, number] = [0, 100];
@@ -143,7 +143,7 @@ export function ModeCharts({
       />
       <Chart
         label="Median latency by defense mode"
-        rows={rowsFor(metrics, "median_latency_ms", formatMs)}
+        rows={rowsFor(metrics, "median_latency_ms", formatLatency)}
         unit=" ms"
         size={size}
       />

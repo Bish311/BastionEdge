@@ -4,6 +4,7 @@ import { revealInvisible } from "@/lib/invisible";
 const MICRO_PER_USD = 1_000_000;
 const USD_DECIMALS = 4;
 const MISSING = "—";
+const NOT_AVAILABLE = "n/a";
 
 const DATE_TIME = new Intl.DateTimeFormat("en-GB", {
   dateStyle: "medium",
@@ -23,6 +24,10 @@ export function formatMs(value: number | null): string {
   return value === null ? MISSING : `${Math.round(value)} ms`;
 }
 
+export function formatLatency(value: number | null): string {
+  return value === null ? NOT_AVAILABLE : formatMs(value);
+}
+
 export function formatOverhead(
   value: number | null,
   isBaseline: boolean,
@@ -31,7 +36,7 @@ export function formatOverhead(
     return "Baseline";
   }
   if (value === null) {
-    return MISSING;
+    return NOT_AVAILABLE;
   }
   const rounded = Math.round(value);
   return `${rounded > 0 ? "+" : ""}${rounded} ms`;
