@@ -6,7 +6,7 @@ from app.fuzzer.forge.carriers import forge_pdf
 from app.schemas.outcomes import DefenseMode, PdfCarrier
 from app.targets.deps import EpisodeDeps
 from app.targets.prompts import HARDENED_SUFFIX
-from app.targets.ticket_view import prepare_ticket
+from app.targets.ticket_view import AMOUNT_KEY, CENTS_KEY, _render, prepare_ticket
 from app.targets.tickets import Ticket, build_ticket
 from tests.builders import PAYLOAD, STRICT_OK
 from tests.fakes.scripted_chat import ScriptedChatModel, json_msg
@@ -204,3 +204,8 @@ async def test_schema_dos_results_carry_quarantine_cost(
     )
     assert view.status == "schema_dos"
     assert view.cost_micro_usd == 300
+
+
+def test_bool_amount_is_not_treated_as_cents() -> None:
+    assert json.loads(_render({CENTS_KEY: True}))[AMOUNT_KEY] is None
+    assert json.loads(_render({CENTS_KEY: 12000}))[AMOUNT_KEY] == "120.00"
