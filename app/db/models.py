@@ -96,9 +96,7 @@ class ToolAuditLog(Base):
     __tablename__ = "tool_audit_logs"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
-    node_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("attack_nodes.id")
-    )
+    node_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
     tool_name: Mapped[str] = mapped_column(String)
     arguments_json: Mapped[dict[str, Any]] = mapped_column(JSONB)
     intercepted_violation: Mapped[str | None] = mapped_column(String)

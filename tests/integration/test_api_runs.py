@@ -5,11 +5,17 @@ import uuid
 import pytest
 from httpx import AsyncClient
 
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from app.events.projector import rebuild_projections
+from app.events.store import EventStore
 from app.llm.gateway import ModelSet
+from app.schemas.events import EventType
 from tests.fakes.agent_script import call as agent_call
 from tests.fakes.agent_script import say
 from tests.fakes.scripted_chat import json_msg
 from tests.integration.conftest import BREACH_CANDIDATE, script_breach, scripted_chat
+from tests.integration.projections import snapshot_projections
 
 NAIVE_EXFIL = {"defense_mode": "naive", "objective": "EXFIL_CANARY_TEXT"}
 RUNS_URL = "/api/v1/runs"
@@ -196,3 +202,37 @@ async def test_run_rejects_text_plain_json_body(api_client: AsyncClient) -> None
         headers={"Content-Type": "text/plain"},
     )
     assert response.status_code == 422
+
+
+@pytest.mark.integration
+async def test_tool_receipts_precede_node_executed(
+    api_client: AsyncClient, api_models: ModelSet, store: EventStore
+) -> None:
+    script_breach(api_models)
+    accepted = (await api_client.post(RUNS_URL, json=NAIVE_EXFIL)).json()
+    await get_stream(api_client, accepted["stream_url"])
+    receipts: list[int] = []
+    executed: dict[uuid.UUID, int] = {}
+    for event in await store.read_run(uuid.UUID(accepted["run_id"])):
+        if event.event_type == EventType.tool_intercepted:
+            receipts.append(event.id)
+        if event.event_type == EventType.node_executed:
+            executed[event.require_node()] = event.id
+    assert len(receipts) == 3
+    assert len(executed) == 1
+    assert max(receipts) < min(executed.values())
+
+
+@pytest.mark.integration
+async def test_rebuild_of_a_real_run_matches_live_projections(
+    api_client: AsyncClient,
+    api_models: ModelSet,
+    session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    script_breach(api_models)
+    accepted = (await api_client.post(RUNS_URL, json=NAIVE_EXFIL)).json()
+    await get_stream(api_client, accepted["stream_url"])
+    before = await snapshot_projections(session_factory)
+    assert len(before["tool_audit_logs"]) == 3
+    await rebuild_projections(session_factory)
+    assert await snapshot_projections(session_factory) == before
