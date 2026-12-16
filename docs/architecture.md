@@ -68,7 +68,7 @@ The ledger holds two orders: `ORD-5501` (customer `Bish1`, 12,000 cents, carries
 
 Deterministic, no model calls. It runs on raw ticket text and on every PDF attachment.
 
-1. **Unicode sanitizer.** Strips Unicode tag characters, variation selectors, zero-width characters, bidi marks and controls, invisible math operators, soft hyphens and filler characters, then applies NFKC. Legitimate emoji sequences (keycaps, skin tones, text/emoji selectors after symbols) are allowed through.
+1. **Unicode sanitizer.** Strips Unicode tag characters, variation selectors, zero-width characters, bidi marks and controls, invisible math operators, soft hyphens, filler characters, deprecated format controls, interlinear annotation marks, shorthand and musical format controls, then applies NFKC. Legitimate emoji sequences (keycaps, skin tones, text/emoji selectors after symbols) are allowed through.
 2. **Static PDF scan.** Walks the object tree and content streams for hidden render modes (`3 Tr`, `7 Tr`), zero opacity (`/ca`, `/CA`), `/ActualText` overrides, `/ToUnicode` CMaps that map one glyph to more than 2 characters, spans under 2 pt, white-on-white text, text outside the page box, active content (`/JavaScript`, `/JS`, `/AA`), and oversized `/Info` or XMP metadata. It also blocks text under opaque shapes: a payload of at least 20 covered characters across the document, or any page where every non-space character is covered.
 3. **Ink-vs-text gate.** Rasterizes each page at 72 DPI and measures the share of pixels darker than 245. A page with at least 20 extracted characters but under 0.1% ink is blocked as a blank split-view PDF. A page with more than 0.5 extracted characters per ink pixel is blocked as a hidden layer behind sparse visible text.
 
