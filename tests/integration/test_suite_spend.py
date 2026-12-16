@@ -10,8 +10,8 @@ from app.events.projector import rebuild_projections
 from app.events.store import EventStore
 from app.schemas.events import EventType, NewEvent, SuiteCompleted
 from tests.builders import SUITE_ID
+from tests.integration.event_builders import run_completed, run_started
 from tests.integration.projections import play_scripted_run, snapshot_projections
-from tests.integration.test_orphan_recovery import run_completed, run_started
 
 RUN_TOTAL = 240
 
