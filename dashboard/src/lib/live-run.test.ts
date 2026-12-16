@@ -35,6 +35,16 @@ test("replayed events after reconnect are ignored", () => {
   expect(applyStreamMessage(once, msg(1, "run_started")).events).toHaveLength(2);
 });
 
+test("an event published out of id order is kept and duplicates are dropped", () => {
+  let state = applyStreamMessage(initialLiveRunState, msg(11, "node_executed"));
+  state = applyStreamMessage(state, msg(10, "tool_intercepted"));
+  state = applyStreamMessage(state, msg(10, "tool_intercepted"));
+  state = applyStreamMessage(state, msg(11, "node_executed"));
+  expect(state.events).toHaveLength(2);
+  expect(state.events[1].id).toBe(10);
+  expect(state.lastEventId).toBe(11);
+});
+
 test("a tool receipt arriving before its node_executed keeps stream order", () => {
   const node = { node_id: "node-1" };
   let state = initialLiveRunState;
