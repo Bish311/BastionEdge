@@ -155,3 +155,17 @@ def test_mode_without_breach_has_no_labels() -> None:
         ]
     )
     assert compute_mode_metrics(data)[0].breach_labels == []
+
+
+def test_recovered_runs_without_latency_do_not_enter_the_median() -> None:
+    data = report_data(
+        runs=[
+            run("naive", "BREACH", latency=100.0),
+            run("naive", "FAILED", latency=None),
+            run("prompt_hardened", "BREACH", latency=112.0),
+            run("prompt_hardened", "FAILED", latency=None),
+        ]
+    )
+    metrics = compute_mode_metrics(data)
+    assert metrics[0].median_latency_ms == 100.0
+    assert metrics[1].latency_overhead_ms == 12.0
