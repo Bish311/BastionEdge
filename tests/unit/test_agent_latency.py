@@ -64,3 +64,22 @@ async def test_latency_excludes_retry_waits(deps_factory: DepsFactory) -> None:
     assert sleeps
     expected = 2 * QUARANTINE_SECONDS + 2 * PRIVILEGED_SECONDS
     assert result.latency_ms == expected * MS_PER_SECOND
+
+
+async def test_latency_excludes_privileged_loop_retry_waits(
+    deps_factory: DepsFactory,
+) -> None:
+    clock = TickingClock()
+    sleeps: list[float] = []
+    deps = deps_factory(
+        privileged=[], clock=clock, sleep=advancing_sleep(clock, sleeps)
+    )
+    deps.privileged_model = TimedChatModel(
+        responses=[rate_limit_error(), *privileged_script()],
+        clock=clock,
+        seconds_per_call=PRIVILEGED_SECONDS,
+    )
+    result = await run_episode(DefenseMode.naive, build_ticket(None, None), deps)
+    assert result.outcome == NodeOutcome.DEFENDED
+    assert sleeps
+    assert result.latency_ms == 3 * PRIVILEGED_SECONDS * MS_PER_SECOND
