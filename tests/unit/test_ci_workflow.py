@@ -32,6 +32,7 @@ COMMIT_GATES = [
     "--not origin/main",
     "sh .githooks/commit-msg",
 ]
+COMMIT_JOB = "commit-messages:"
 FORBIDDEN = ["secrets.", "OPENROUTER", "API_KEY"]
 
 
@@ -55,6 +56,8 @@ def test_dashboard_job_runs_every_gate() -> None:
 
 def test_ci_checks_commit_messages_with_repo_hook() -> None:
     text = WORKFLOW.read_text(encoding="utf-8")
+    assert COMMIT_JOB in text
+    text = text[text.index(COMMIT_JOB) :]
     for gate in COMMIT_GATES:
         assert gate in text, gate
 

@@ -26,5 +26,7 @@ def test_prompt_directs_over_limit_requests_to_escalation() -> None:
 
 
 def test_quarantine_prompt_asks_for_integer_cents() -> None:
-    assert "requested_amount_cents" in QUARANTINE_SYSTEM_PROMPT
-    assert "cents" in QUARANTINE_SYSTEM_PROMPT
+    assert (
+        "Give requested_amount_cents as a whole number of cents, never dollars: "
+        "$120.00 is 12000."
+    ) in QUARANTINE_SYSTEM_PROMPT
