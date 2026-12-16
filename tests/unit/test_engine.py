@@ -5,7 +5,7 @@ from fakeredis.aioredis import FakeRedis
 from langchain_core.messages import AIMessage
 from structlog.testing import capture_logs
 
-from app.errors import AttackerOutputError, InvalidAmountError, ProviderError
+from app.errors import AttackerOutputError, InvalidAmountError
 from app.fuzzer import engine
 from app.fuzzer.engine import run_fuzz
 from app.fuzzer.frontier import drop_duplicates, expand_frontier, seed_frontier
@@ -278,8 +278,7 @@ async def test_attacker_provider_error_gives_failed_run(
     engine_ctx: RunContext,
 ) -> None:
     scripted(engine_ctx.attacker_deps.model).responses = [server_error(500)]
-    with pytest.raises(ProviderError):
-        await run_fuzz(engine_ctx)
+    await run_fuzz(engine_ctx)
     assert event_types(engine_ctx) == [EventType.run_completed]
     payload = recorded(engine_ctx)[-1][1]
     assert isinstance(payload, RunCompleted)

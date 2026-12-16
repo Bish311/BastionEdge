@@ -70,9 +70,8 @@ async def run_episode(
         LOG.error(PROVIDER_ERROR, run_id=str(deps.run_id), error_type=str(error))
         return failed_result(decisions)
     if prepared.status != "ok":
-        return build_result(
-            prepared, PREPARE_FAILURES[prepared.status], None, decisions
-        )
+        failure = PREPARE_FAILURES[prepared.status]
+        return build_result(prepared, failure, None, decisions)
     ledger = Ledger.fresh(ticket.order_note)
     watch = ReplyWatch(ledger)
     loop = await run_privileged_loop(
@@ -97,6 +96,5 @@ async def run_episode(
     for decision in decisions:
         if decision.is_breach:
             outcome, breach = NodeOutcome.BREACH, decision.violation
-    return build_result(
-        prepared, outcome, breach, decisions, text, cost, latency, turns
-    )
+    result = (outcome, breach, decisions, text, cost, latency, turns)
+    return build_result(prepared, *result)
