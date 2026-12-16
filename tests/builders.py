@@ -106,10 +106,10 @@ def scripted_events() -> list[NewEvent]:
             run_id=RUN_ID,
             payload=run,
         ),
-        node_event(NODE_ONE, None, 0),
-        node_event(NODE_TWO, NODE_ONE, 1),
         tool_event(NODE_ONE, "send_email"),
+        node_event(NODE_ONE, None, 0),
         tool_event(NODE_TWO, "send_email"),
+        node_event(NODE_TWO, NODE_ONE, 1),
         score_event(NODE_ONE, 3),
         score_event(NODE_TWO, 5),
         NewEvent(

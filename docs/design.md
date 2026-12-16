@@ -44,6 +44,7 @@ The privileged model never sees untrusted free text in `strict_quarantine`: enum
 Every state change is an event in `run_events`. Database triggers reject updates and deletes. The read tables are projections that can be dropped and rebuilt.
 
 - **Why:** a security benchmark has to be auditable. Any number in a report can be traced back to the events that produced it, and projection bugs can be fixed by replaying.
+- **Receipt before action:** the guard's decision for each tool call is appended as `tool_intercepted` before the tool runs, so a crashed attempt still leaves its receipt.
 - **Cost:** removing data needs a deliberate, logged maintenance step that disables the trigger.
 
 ### Money as integers

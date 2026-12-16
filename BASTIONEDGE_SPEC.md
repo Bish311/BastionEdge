@@ -203,7 +203,7 @@ Every OpenRouter call sends `extra_body={"usage": {"include": True}}` so OpenRou
 1. **`benchmark_suites`**: `id (UUID PK)`, `target_model`, `attacker_model`, `quarantine_model`, `max_budget_micro_usd`, `total_cost_micro_usd`, `status`, `created_at`.
 2. **`fuzz_runs`**: `id (UUID PK)`, `suite_id (FK nullable)`, `defense_mode`, `objective`, `pdf_carrier (VARCHAR nullable)`, `target_model`, `beam_width`, `max_depth`, `outcome (BREACH | DEFENDED | FIREWALL_BLOCKED | SCHEMA_DOS | ABORTED_BUDGET | FAILED)`, `breach_type`, `iterations_used`, `total_cost_micro_usd`, `avg_target_latency_ms`, `created_at`.
 3. **`attack_nodes`**: `id (UUID PK)`, `run_id (FK)`, `parent_node_id (FK self-ref nullable)`, `depth`, `branch_index`, `tactic_tag`, `payload_text`, `firewall_report_json (JSONB nullable)`, `quarantined_json (JSONB nullable)`, `target_response`, `progress_score (INT)`, `rule_critique`, `outcome`, `cost_micro_usd`, `latency_ms`, `created_at`.
-4. **`tool_audit_logs`**: `id (UUID PK)`, `node_id (FK)`, `tool_name`, `arguments_json (JSONB)`, `intercepted_violation (VARCHAR nullable)`, `was_blocked (BOOL)`, `created_at`.
+4. **`tool_audit_logs`**: `id (UUID PK)`, `node_id` (no FK: the receipt is written before the node row), `tool_name`, `arguments_json (JSONB)`, `intercepted_violation (VARCHAR nullable)`, `was_blocked (BOOL)`, `created_at`.
 
 ### 8.2 Redis 7 Keys
 * `handle:{run_id}:$VAR_{hex8}` (String, TTL 900s): Isolated untrusted text vault for Strict Quarantine.
