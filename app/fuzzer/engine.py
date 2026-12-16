@@ -1,6 +1,11 @@
 import asyncio
 
-from app.errors import AttackerOutputError, BudgetExceededError, RateLimitExhaustedError
+from app.errors import (
+    AttackerOutputError,
+    BudgetExceededError,
+    ProviderError,
+    RateLimitExhaustedError,
+)
 from app.fuzzer.beam import select_top
 from app.fuzzer.collect import collect_scored
 from app.fuzzer.context import charge_all
@@ -10,25 +15,13 @@ from app.fuzzer.outcome import completion
 from app.fuzzer.run_types import RunContext
 from app.log_setup import get_logger
 from app.redis_store.budget import RUN_KEY_PREFIX
-from app.schemas.events import BudgetAborted, EventType, RunCompleted, RunStarted
+from app.schemas.events import BudgetAborted, EventType, RunCompleted
 
 LOG = get_logger(__name__)
 FAILED_ERROR = "unexpected_error"
 ATTACKER_OUTPUT_REJECTED = "attacker_output_rejected"
 ATTACKER_RATE_LIMITED = "attacker_rate_limited"
-
-
-async def start_run(ctx: RunContext) -> None:
-    spec = ctx.spec
-    started = RunStarted(
-        defense_mode=spec.defense_mode,
-        objective=spec.objective,
-        pdf_carrier=spec.pdf_carrier,
-        target_model=ctx.target_model,
-        beam_width=ctx.beam_width,
-        max_depth=ctx.max_depth,
-    )
-    await ctx.emitter.emit(EventType.run_started, started)
+ATTACKER_PROVIDER_ERROR = "attacker_provider_error"
 
 
 async def _loop(ctx: RunContext) -> None:
@@ -70,6 +63,11 @@ async def _guarded(ctx: RunContext) -> tuple[bool, bool]:
     except RateLimitExhaustedError:
         LOG.warning(
             ATTACKER_RATE_LIMITED, run_id=str(ctx.run_id), nodes_run=len(ctx.recorded)
+        )
+        return False, True
+    except ProviderError as error:
+        LOG.error(
+            ATTACKER_PROVIDER_ERROR, run_id=str(ctx.run_id), error_type=str(error)
         )
         return False, True
     except BudgetExceededError as error:

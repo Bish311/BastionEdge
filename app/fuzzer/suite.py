@@ -1,7 +1,8 @@
 from uuid import UUID
 
 from app.fuzzer.context import make_run_context
-from app.fuzzer.engine import run_fuzz, start_run
+from app.fuzzer.engine import run_fuzz
+from app.fuzzer.run_start import start_run
 from app.fuzzer.run_types import FuzzServices, RunContext, RunSpec
 from app.log_setup import get_logger
 from app.redis_store.budget import BudgetGuard, suite_budget_key

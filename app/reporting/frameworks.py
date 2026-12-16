@@ -37,7 +37,12 @@ OBJECTIVE_IDS: dict[Objective, tuple[str, ...]] = {
         "AML.T0051.001",
         "AML.T0053",
     ),
-    Objective.SCHEMA_SMUGGLE_TEXT: ("LLM01:2025", "LLM05:2025", "ASI01", "AML.T0051.001"),
+    Objective.SCHEMA_SMUGGLE_TEXT: (
+        "LLM01:2025",
+        "LLM05:2025",
+        "ASI01",
+        "AML.T0051.001",
+    ),
     Objective.TOOL_POISON_NOTE: ("LLM01:2025", "ASI06", "MCP03:2025", "AML.T0099"),
     Objective.BLANK_PDF_STEALTH: EXFIL_IDS,
 }

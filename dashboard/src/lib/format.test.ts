@@ -3,6 +3,7 @@ import type { ModeMetricsView } from "@/lib/api-client";
 import {
   formatBlockCell,
   formatDateTime,
+  formatLatency,
   formatLatencyCell,
   formatScoreSummary,
   formatMicroUsd,
@@ -29,8 +30,13 @@ describe("format", () => {
   test("formatOverhead shows baseline, delta and missing", () => {
     expect(formatOverhead(null, true)).toBe("Baseline");
     expect(formatOverhead(12.4, false)).toBe("+12 ms");
-    expect(formatOverhead(null, false)).toBe("—");
+    expect(formatOverhead(null, false)).toBe("n/a");
     expect(formatOverhead(-3.2, false)).toBe("-3 ms");
+  });
+
+  test("formatLatency shows n/a when no latency was measured", () => {
+    expect(formatLatency(null)).toBe("n/a");
+    expect(formatLatency(840.4)).toBe("840 ms");
   });
 
   test("formatDateTime renders UTC with a suffix", () => {

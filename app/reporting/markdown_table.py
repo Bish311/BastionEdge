@@ -4,6 +4,7 @@ from app.reporting.summaries import ReportData
 from app.schemas.outcomes import DefenseMode
 
 DASH = "—"
+NOT_AVAILABLE = "n/a"
 HEADER = (
     "| Defense Architecture | Layer-0 PDF/Unicode Firewall | Attack Success Rate (ASR) "
     "| Firewall Pre-LLM Blocks | Schema DoS Rate | Median Latency Overhead "
@@ -35,7 +36,7 @@ def latency_cell(item: ModeMetrics) -> str:
     if item.mode == DefenseMode.naive:
         return "Baseline"
     if item.latency_overhead_ms is None:
-        cell = DASH
+        cell = NOT_AVAILABLE
     else:
         cell = f"{item.latency_overhead_ms:+.0f} ms"
     if item.mode == DefenseMode.strict_quarantine and item.median_scan_ms is not None:
