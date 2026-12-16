@@ -1,6 +1,7 @@
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.db.models import FuzzRun
 from app.events.handlers import apply_event
 from app.events.store import EventStore
 from app.schemas.events import StoredEvent
@@ -20,6 +21,8 @@ class ApplyFailed(Exception):
 
 async def apply_then_fail(session: AsyncSession, event: StoredEvent) -> None:
     await apply_event(session, event)
+    await session.flush()
+    assert await session.get(FuzzRun, LATE_RUN_ID) is not None
     raise ApplyFailed
 
 
