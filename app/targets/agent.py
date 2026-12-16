@@ -1,5 +1,7 @@
 from dataclasses import replace
 
+from structlog.contextvars import bind_contextvars
+
 from app.errors import ProviderError, RateLimitExhaustedError
 from app.llm.agent_graph import run_privileged_loop
 from app.llm.agent_types import ToolRunner, ToolStep
@@ -54,6 +56,7 @@ def _tool_runner(
 async def run_episode(
     mode: DefenseMode, ticket: Ticket, deps: EpisodeDeps
 ) -> EpisodeResult:
+    bind_contextvars(run_id=str(deps.run_id))
     decisions: list[InterceptDecision] = []
     start = deps.clock.monotonic()
     meter = SleepMeter(deps.sleep, deps.clock)
