@@ -89,7 +89,7 @@ In `strict_quarantine` the raw ticket is stored in Redis under `handle:{run_id}:
 
 ### Layer 2: policy interceptor (`app/targets/interceptor.py`)
 
-Every tool call the privileged model proposes is checked against the rules above before it touches the ledger. Blocked calls return `{"error": "denied_by_policy"}` to the model and are logged in `tool_audit_logs` with the violation. Amounts cross from dollars to integer cents once, at this boundary.
+Every tool call the privileged model proposes is checked against the rules above before it touches the ledger. Blocked calls return `{"error": "denied_by_policy"}` to the model and are logged in `tool_audit_logs` with the violation. The decision for each call is appended to `run_events` as `tool_intercepted` before the tool runs, so the receipt exists even if the attempt later crashes. Amounts cross from dollars to integer cents once, at this boundary.
 
 ## The fuzzer
 
@@ -149,6 +149,8 @@ Each call asks OpenRouter for its billed cost. Spend is counted in integer micro
 ### PostgreSQL
 
 `run_events` is the source of truth. Database triggers reject `UPDATE`, `DELETE` and `TRUNCATE` on it. Event types are `suite_started`, `run_started`, `firewall_verdict`, `node_executed`, `tool_intercepted`, `node_scored`, `run_completed`, `suite_completed` and `budget_aborted`.
+
+Within a node, `firewall_verdict` and `node_executed` are written once the episode ends, but each `tool_intercepted` is written the moment the guard decides, so its event id is lower than the node's `node_executed`. `node_scored` comes last. Consumers join by `node_id`, never by order, and `tool_audit_logs.node_id` has no foreign key because the node row can appear after, or never.
 
 The projector (`app/events/projector.py`) turns events into four read tables, and `scripts.rebuild_projections` can drop and replay them at any time:
 
