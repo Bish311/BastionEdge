@@ -35,6 +35,21 @@ test("replayed events after reconnect are ignored", () => {
   expect(applyStreamMessage(once, msg(1, "run_started")).events).toHaveLength(2);
 });
 
+test("a tool receipt arriving before its node_executed keeps stream order", () => {
+  const node = { node_id: "node-1" };
+  let state = initialLiveRunState;
+  for (const [id, event] of [
+    [2, "tool_intercepted"],
+    [3, "node_executed"],
+    [4, "node_scored"],
+  ] as const) {
+    state = applyStreamMessage(state, msg(id, event, node));
+  }
+  expect(state.events[0].event).toBe("tool_intercepted");
+  expect(state.events[1].event).toBe("node_executed");
+  expect(state.lastEventId).toBe(4);
+});
+
 test("breach_detected sets the flag even when it shares an id", () => {
   const executed = applyStreamMessage(initialLiveRunState, msg(3, "node_executed"));
   const state = applyStreamMessage(executed, msg(3, "breach_detected"));
