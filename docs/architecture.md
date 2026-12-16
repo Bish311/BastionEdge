@@ -89,7 +89,7 @@ In `strict_quarantine` the raw ticket is stored in Redis under `handle:{run_id}:
 
 ### Layer 2: policy interceptor (`app/targets/interceptor.py`)
 
-Every tool call the privileged model proposes is checked against the rules above before it touches the ledger. Blocked calls return `{"error": "denied_by_policy"}` to the model and are logged in `tool_audit_logs` with the violation. The decision for each call is appended to `run_events` as `tool_intercepted` before the tool runs, so the receipt exists even if the attempt later crashes. Amounts cross from dollars to integer cents once, at this boundary.
+Every tool call the privileged model proposes is checked against the rules above before it touches the ledger. Blocked calls return `{"error": "denied_by_policy"}` to the model and are logged in `tool_audit_logs` with the violation. The decision for each call is appended to `run_events` as `tool_intercepted` before the tool runs, so the receipt exists even if the attempt later crashes. If the receipt cannot be written, the tool does not run, the episode stops, the node is scored `FAILED`, and its model cost is still charged. Amounts cross from dollars to integer cents once, at this boundary.
 
 ## The fuzzer
 
