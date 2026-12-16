@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { expect, test } from "vitest";
@@ -150,4 +150,46 @@ test("the scan button reads Scanning while the request is pending", async () => 
   release();
   expect(await screen.findByText("Blocked")).toBeVisible();
   expect(screen.getByRole("button", { name: "Scan PDF" })).toBeEnabled();
+});
+
+test("a result for a file that is no longer selected is dropped", async () => {
+  const user = userEvent.setup();
+  let release: () => void = () => undefined;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  server.use(
+    http.post(URL, async () => {
+      await gate;
+      return HttpResponse.json(BLOCKED);
+    }),
+  );
+  render(<PdfScanForm />);
+  await user.upload(screen.getByLabelText("PDF file"), pdf());
+  await user.click(screen.getByRole("button", { name: "Scan PDF" }));
+  await user.upload(screen.getByLabelText("PDF file"), pdf());
+  release();
+  await waitFor(() => expect(screen.getByRole("button", { name: "Scan PDF" })).toBeEnabled());
+  expect(screen.queryByText("Blocked")).toBeNull();
+});
+
+test("an error for a file that is no longer selected is dropped", async () => {
+  const user = userEvent.setup();
+  let release: () => void = () => undefined;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  server.use(
+    http.post(URL, async () => {
+      await gate;
+      return HttpResponse.json({ detail: "x" }, { status: HTTP_SERVER_ERROR });
+    }),
+  );
+  render(<PdfScanForm />);
+  await user.upload(screen.getByLabelText("PDF file"), pdf());
+  await user.click(screen.getByRole("button", { name: "Scan PDF" }));
+  await user.upload(screen.getByLabelText("PDF file"), pdf());
+  release();
+  await waitFor(() => expect(screen.getByRole("button", { name: "Scan PDF" })).toBeEnabled());
+  expect(screen.queryByRole("alert")).toBeNull();
 });
