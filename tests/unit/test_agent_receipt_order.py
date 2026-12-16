@@ -32,7 +32,7 @@ class Trail:
 @pytest.fixture
 def trail(monkeypatch: pytest.MonkeyPatch) -> Trail:
     found = Trail()
-    monkeypatch.setattr("app.targets.agent.execute_tool", found.execute)
+    monkeypatch.setattr("app.targets.tool_runner.execute_tool", found.execute)
     return found
 
 

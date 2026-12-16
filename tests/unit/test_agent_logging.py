@@ -1,12 +1,12 @@
 from typing import Any
 
-from structlog.contextvars import merge_contextvars
+from structlog.contextvars import get_contextvars, merge_contextvars
 from structlog.testing import capture_logs
 
 from app.schemas.outcomes import DefenseMode, NodeOutcome
 from app.targets.agent import run_episode
 from app.targets.tickets import TICKET_ID, build_ticket
-from tests.fakes.agent_script import call
+from tests.fakes.agent_script import call, say
 from tests.fakes.helpers import connection_error
 from tests.unit.conftest import DepsFactory
 
@@ -24,3 +24,11 @@ async def test_privileged_provider_error_is_logged_with_run_id(
     assert len(logs) == 1
     assert logs[0]["event"] == "provider_error"
     assert logs[0]["run_id"] == str(deps.run_id)
+
+
+async def test_run_id_binding_is_removed_after_the_episode(
+    deps_factory: DepsFactory,
+) -> None:
+    deps = deps_factory(privileged=[say("done")])
+    await run_episode(DefenseMode.naive, build_ticket(None, None), deps)
+    assert "run_id" not in get_contextvars()

@@ -55,3 +55,7 @@ class RegistryClosedError(BastionError):
 
 class ForgeOverflowError(BastionError):
     pass
+
+
+class ReceiptWriteError(BastionError):
+    pass

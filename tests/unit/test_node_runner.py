@@ -219,6 +219,19 @@ async def test_emit_failure_still_charges_episode_cost(node_ctx: RunContext) -> 
     assert await node_ctx.budgets[0].spent() > 0
 
 
+async def test_receipt_failure_still_charges_and_fails_the_node(
+    node_ctx: RunContext,
+) -> None:
+    emitter = FailingEmitter()
+    emitter.fails_on = EventType.tool_intercepted
+    node_ctx.emitter = emitter
+    scored = await run_node(beam_node(PAYLOAD), node_ctx)
+    assert scored is not None
+    assert scored.episode.outcome == NodeOutcome.FAILED
+    assert await node_ctx.budgets[0].spent() > 0
+    assert len(scripted(node_ctx.episode_deps.privileged_model).calls) == 1
+
+
 async def test_receipt_survives_a_crash_before_node_executed(
     node_ctx: RunContext,
 ) -> None:

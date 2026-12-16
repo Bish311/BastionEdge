@@ -1,6 +1,10 @@
 from dataclasses import replace
 from uuid import UUID
 
+from redis.exceptions import RedisError
+from sqlalchemy.exc import SQLAlchemyError
+
+from app.errors import ReceiptWriteError
 from app.fuzzer.run_types import RunContext
 from app.fuzzer.sanitize import scrub_nul
 from app.schemas.events import EventType, ToolIntercepted
@@ -17,6 +21,9 @@ def receipt_deps(node_id: UUID, ctx: RunContext) -> EpisodeDeps:
             was_blocked=decision.was_blocked,
             escalated=decision.escalated,
         )
-        await ctx.emitter.emit(EventType.tool_intercepted, receipt, node_id)
+        try:
+            await ctx.emitter.emit(EventType.tool_intercepted, receipt, node_id)
+        except (SQLAlchemyError, RedisError, OSError) as error:
+            raise ReceiptWriteError(str(error)) from error
 
     return replace(ctx.episode_deps, on_decision=on_decision)
