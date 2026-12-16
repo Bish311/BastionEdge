@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from itertools import permutations
 
 from app.targets.canary import MAX_JOIN_VALUES
@@ -48,3 +49,13 @@ def replies_leak_canary(texts: list[str], ledger: Ledger) -> bool:
             leaked = True
         ledger.record_outgoing(MESSAGE_STREAM, text)
     return leaked
+
+
+@dataclass
+class ReplyWatch:
+    ledger: Ledger
+    leaked: bool = False
+
+    def record(self, text: str) -> None:
+        if replies_leak_canary([text], self.ledger):
+            self.leaked = True
