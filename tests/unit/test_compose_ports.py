@@ -2,7 +2,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-import yaml  # type: ignore[import-untyped]
+import yaml
 
 from app.config import Settings
 
@@ -24,11 +24,10 @@ def compose_services() -> dict[str, Any]:
 
 
 def test_compose_publishes_ports_on_localhost_only() -> None:
-    published = {
-        name: service["ports"]
-        for name, service in compose_services().items()
-        if "ports" in service
-    }
+    published: dict[str, list[str]] = {}
+    for name, service in compose_services().items():
+        if "ports" in service:
+            published[name] = service["ports"]
     assert set(published) == PUBLISHED_SERVICES
     for mappings in published.values():
         for mapping in mappings:

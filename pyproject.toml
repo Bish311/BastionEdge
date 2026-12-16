@@ -57,6 +57,10 @@ module = ["pymupdf", "pymupdf.*"]
 follow_imports = "skip"
 
 [[tool.mypy.overrides]]
+module = ["yaml"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
 module = ["app.schemas.api"]
 disable_error_code = ["prop-decorator"]
 
