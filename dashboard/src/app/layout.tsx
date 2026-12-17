@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { JetBrains_Mono } from "next/font/google";
+import { DemoBanner } from "@/components/demo-banner";
+import { isDemoMode } from "@/lib/demo-mode";
+import { navLinks } from "@/lib/nav-links";
 import "./globals.css";
 
 const jetbrainsMono = JetBrains_Mono({
@@ -13,13 +16,8 @@ export const metadata: Metadata = {
   description: "Prompt-injection benchmark results and PDF firewall scans.",
 };
 
-const NAV_LINKS = [
-  { href: "/suites", label: "Suites" },
-  { href: "/runs", label: "Runs" },
-  { href: "/scan", label: "PDF scan" },
-];
-
 export default function RootLayout({ children }: LayoutProps<"/">) {
+  const demo = isDemoMode();
   return (
     <html
       lang="en"
@@ -35,7 +33,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               <span aria-hidden="true">[</span>BastionEdge
               <span aria-hidden="true">]</span>
             </span>
-            {NAV_LINKS.map((link) => (
+            {navLinks(demo).map((link) => (
               <Link
                 key={link.href}
                 href={link.href}
@@ -47,6 +45,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           </nav>
         </header>
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
+          {demo ? <DemoBanner /> : null}
           {children}
         </main>
       </body>

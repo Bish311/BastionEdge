@@ -2,7 +2,8 @@ import Link from "next/link";
 import { AttackTree } from "@/components/attack-tree";
 import { FrameworkLabels } from "@/components/framework-labels";
 import { OutcomeBadge } from "@/components/outcome-badge";
-import { getRun } from "@/lib/api-client";
+import { getRun } from "@/lib/data";
+import { isDemoMode } from "@/lib/demo-mode";
 import { buildAttackTree } from "@/lib/attack-tree";
 import { formatLatency, formatMicroUsd } from "@/lib/format";
 import { MODE_LABELS } from "@/lib/mode-labels";
@@ -43,7 +44,7 @@ export default async function RunPage({
               : formatLatency(run.avg_target_latency_ms)}
           </span>
         </p>
-        {run.outcome === null ? (
+        {run.outcome === null && !isDemoMode() ? (
           <Link href={`/runs/${run.id}/live`} className="text-sm underline">
             Watch live
           </Link>
