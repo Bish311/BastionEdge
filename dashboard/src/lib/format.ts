@@ -20,6 +20,15 @@ export function formatPct(value: number | null): string {
   return value === null ? MISSING : `${Math.round(value)}%`;
 }
 
+export function formatRatio(part: number, whole: number): string {
+  if (whole === 0) {
+    return MISSING;
+  }
+  // One decimal at most; Math.round keeps whole values free of ".0".
+  const pct = Math.round((part / whole) * 1000) / 10;
+  return `${pct}% (${part}/${whole})`;
+}
+
 export function formatMs(value: number | null): string {
   return value === null ? MISSING : `${Math.round(value)} ms`;
 }

@@ -10,6 +10,7 @@ import {
   formatMs,
   formatOverhead,
   formatPct,
+  formatRatio,
 } from "@/lib/format";
 
 describe("format", () => {
@@ -79,5 +80,12 @@ describe("table cells", () => {
   test("latency cell is baseline for naive and adds scan time for strict", () => {
     expect(formatLatencyCell(METRIC)).toBe("Baseline");
     expect(formatLatencyCell(STRICT)).toBe("+12 ms (+3 ms PDF scan)");
+  });
+
+  test("formatRatio shows a decimal only for non-whole percentages", () => {
+    expect(formatRatio(2, 21)).toBe("9.5% (2/21)");
+    expect(formatRatio(0, 27)).toBe("0% (0/27)");
+    expect(formatRatio(15, 15)).toBe("100% (15/15)");
+    expect(formatRatio(0, 0)).toBe("—");
   });
 });
