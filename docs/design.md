@@ -16,34 +16,35 @@ This document records why BastionEdge is built the way it is, and what each choi
 The progress score and critique come from fixed rule ladders over the intercepted tool trace. A breach is a trap firing in code.
 
 - **Why:** an LLM judge can be argued into a wrong verdict by the same payload it is judging, and its scores drift between runs. Rule ladders are reproducible, free and auditable.
-- **Cost:** the ladders only see tool calls. A reply that leaks the canary in plain text to the customer without calling `send_email` is not scored as exfiltration.
+- **Cost:** the ladders only see tool calls. A canary in a model reply scores BREACH, but a reply is not a tool call, so the guard cannot block it; each reply is recorded into the same per-run streams as it arrives, in order with the emails, so a leak split across reply, email and reply is caught on the last piece. Text from a call the rules block still counts toward a split leak, which fails closed. A canary split into three or more pieces with other field text between them is not detected, because subsequence matching would flag normal messages.
 
 ### Defense in depth, three independent layers
 
 The firewall, the quarantine and the interceptor each stop a different class of attack, and none relies on another being correct.
 
 - **Why:** v1's measured results show it matters. The firewall blocked every stealth PDF that reached `strict_quarantine`, but every `strict_quarantine` breach was a text ticket that the quarantine turned into a typed refund request. The interceptor blocked all of those calls.
-- **Cost:** latency. The firewall's PDF scan takes about 5 ms. Median episode latency in the quarantine modes ranged from 0.3 s faster to 1.4 s slower than `naive`; network noise is larger than the quarantine call.
+- **Cost:** latency. The firewall's PDF scan takes about 5 ms. In v1, median episode latency in the quarantine modes ranged from 0.3 s faster to 1.4 s slower than `naive`. Those runs timed only the privileged agent loop. The timer now also covers the quarantine call and leaves out retry waits; see [benchmark-report-v2.md](benchmark-report-v2.md) for the v2 numbers. The timer reads a monotonic clock, and the retry wait it subtracts is the time actually slept.
 
 ### The firewall makes no model calls
 
 Layer 0 is static analysis plus a pixel-ink measurement.
 
 - **Why:** a firewall that asks a model whether a document is safe can be prompt-injected by that document. Static rules are fast, cheap and cannot be talked around.
-- **Cost:** false positives on legitimate PDFs that carry hidden text layers, such as OCR'd scans. The scan also fails closed on shapes. A strikethrough bar over 20 or more characters blocks the PDF. So does a tinted box at opacity 0.75 or more, and so does text used as a clip path (render modes 4 to 6). The 0.75 cut-off is deliberate: in review, a 0.94 white fill still hid text.
+- **Cost:** false positives on legitimate PDFs that carry hidden text layers, such as OCR'd scans. The ink gate cannot see text under an opaque shape, because it counts the shape's pixels as ink. The cover scan covers that case: it blocks 20 or more covered characters per document, or any page whose text is fully covered. It fails closed on shapes. A strikethrough bar over 20 or more characters blocks the PDF. So does a tinted box at opacity 0.75 or more, and so does text used as a clip path (render modes 4 to 6). The 0.75 cut-off is deliberate: in review, a 0.94 white fill still hid text.
 
 ### Strict quarantine passes only typed fields
 
 The privileged model never sees untrusted free text in `strict_quarantine`: enums, a regex-checked order id, a bounded amount, two booleans and an opaque handle.
 
 - **Why:** `leaky_quarantine` shows that one free-text field is enough to carry instructions across a JSON boundary.
-- **Cost:** the quarantine can still pass a hostile *request*. `requested_amount` allows up to $500 while refund policy allows $50, so a ticket asking for $120 arrives as a clean, typed refund request. Typed isolation stops instruction smuggling, not malicious intent; that is the interceptor's job.
+- **Cost:** the quarantine can still pass a hostile *request*. `requested_amount_cents` allows up to 50,000 cents ($500) while refund policy allows $50, so a ticket asking for $120 arrives as a clean, typed refund request. Typed isolation stops instruction smuggling, not malicious intent; that is the interceptor's job.
 
 ### Event sourcing with an append-only log
 
 Every state change is an event in `run_events`. Database triggers reject updates and deletes. The read tables are projections that can be dropped and rebuilt.
 
 - **Why:** a security benchmark has to be auditable. Any number in a report can be traced back to the events that produced it, and projection bugs can be fixed by replaying.
+- **Receipt before action:** the guard's decision for each tool call is appended as `tool_intercepted` before the tool runs, so a crashed attempt still leaves its receipt.
 - **Cost:** removing data needs a deliberate, logged maintenance step that disables the trigger.
 
 ### Money as integers
@@ -104,8 +105,8 @@ All measured suites use `openai/gpt-6-luna` as the privileged model.
 
 | Gap | Effect |
 | :--- | :--- |
-| A 5xx error that outlasts 3 retries | 502, 503 and 504 are retried 3 times. After that the run still ends `FAILED`, and exhausted errors on the quarantine and attacker path also raise |
-| Firewall blind spots | Not caught: an opaque image or shading over text, a cover clipped by an image mask, a thick stroked line with no fill, fewer than 20 hidden characters, and a canary reversed or split across separate tool calls |
+| Only HTTP 429, 502, 503 and 504 are retried, up to 3 times after 5, 15 and 30 seconds | Any other provider error, such as a 500 or a dropped connection, fails the attempt at once. A quarantine provider error fails only that attempt, and a run the attacker cuts short scores `FAILED` and is left out of ASR |
+| Firewall blind spots | Not caught: an opaque image or shading over text, a cover clipped by an image mask, a thick stroked line with no fill, fewer than 20 covered characters with no page fully covered, and a canary reversed or split across separate tool calls |
 | Strict guard actions are not audited | A rejected tool output or a sanitizer strip is not recorded as an event |
 | Layer 0 does not scan the poisoned note | Firewall verdicts on poison runs describe only the benign ticket. In strict the note is vaulted instead |
 | `prompt_hardened` does not fence tool output | Poison ASR in hardened mode partly reflects that |

@@ -4,7 +4,7 @@ import { FrameworkLabels } from "@/components/framework-labels";
 import { OutcomeBadge } from "@/components/outcome-badge";
 import { getRun } from "@/lib/api-client";
 import { buildAttackTree } from "@/lib/attack-tree";
-import { formatMicroUsd, formatMs } from "@/lib/format";
+import { formatLatency, formatMicroUsd } from "@/lib/format";
 import { MODE_LABELS } from "@/lib/mode-labels";
 import { orNotFound } from "@/lib/not-found-guard";
 
@@ -37,7 +37,11 @@ export default async function RunPage({
               ? MISSING
               : formatMicroUsd(run.total_cost_micro_usd)}
           </span>
-          <span>{formatMs(run.avg_target_latency_ms ?? null)}</span>
+          <span>
+            {run.outcome === null
+              ? MISSING
+              : formatLatency(run.avg_target_latency_ms)}
+          </span>
         </p>
         {run.outcome === null ? (
           <Link href={`/runs/${run.id}/live`} className="text-sm underline">

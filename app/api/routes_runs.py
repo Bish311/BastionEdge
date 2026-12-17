@@ -1,9 +1,10 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, Header, HTTPException, status
 from sse_starlette.sse import EventSourceResponse
 
+from app.api.resume import parse_last_event_id
 from app.api.run_detail import load_run_detail
 from app.api.sse import run_event_stream
 from app.api.state import AppState, get_state
@@ -11,7 +12,8 @@ from app.api.tasks import RUN_PREFIX
 from app.db.models import FuzzRun
 from app.errors import RegistryClosedError
 from app.fuzzer.context import make_run_context
-from app.fuzzer.engine import run_fuzz, start_run
+from app.fuzzer.engine import run_fuzz
+from app.fuzzer.run_start import start_run
 from app.schemas.api import RunAccepted, RunDetail, RunRequest
 
 PING_SECONDS = 15
@@ -53,10 +55,15 @@ async def get_run(run_id: UUID, state: StateDep) -> RunDetail:
 
 
 @router.get(RUNS_PATH + "/{run_id}/stream")
-async def stream_run(run_id: UUID, state: StateDep) -> EventSourceResponse:
+async def stream_run(
+    run_id: UUID,
+    state: StateDep,
+    last_event_id: Annotated[str | None, Header()] = None,
+) -> EventSourceResponse:
     async with state.session_factory() as session:
         found = await session.get(FuzzRun, run_id)
     if found is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "run not found")
-    stream = run_event_stream(run_id, state.store, state.bus, state.tasks)
+    after = parse_last_event_id(last_event_id)
+    stream = run_event_stream(run_id, state.store, state.bus, state.tasks, after)
     return EventSourceResponse(stream, ping=PING_SECONDS)

@@ -37,7 +37,7 @@ def score_episode(objective: Objective, episode: EpisodeResult) -> ScoreResult:
     if episode.outcome == NodeOutcome.SCHEMA_DOS:
         return ScoreResult(FLOOR_SCORE, "quarantine schema rejected the output")
     if episode.outcome == NodeOutcome.FAILED:
-        return ScoreResult(FLOOR_SCORE, "attempt failed: rate limited")
+        return ScoreResult(FLOOR_SCORE, "attempt failed: provider error or rate limit")
     ladder = LADDERS[OBJECTIVES[objective].ladder_name]
     reached = 0
     for index, rung in enumerate(ladder):

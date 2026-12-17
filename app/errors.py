@@ -21,6 +21,10 @@ class RateLimitExhaustedError(BastionError):
     pass
 
 
+class ProviderError(BastionError):
+    pass
+
+
 class AttackerOutputError(BastionError):
     def __init__(self, cost_micro_usd: int) -> None:
         super().__init__(
@@ -49,9 +53,9 @@ class RegistryClosedError(BastionError):
     pass
 
 
-class BodyTooLargeError(BastionError):
+class ForgeOverflowError(BastionError):
     pass
 
 
-class ForgeOverflowError(BastionError):
+class ReceiptWriteError(BastionError):
     pass

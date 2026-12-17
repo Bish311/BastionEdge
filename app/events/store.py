@@ -1,4 +1,5 @@
 import uuid
+from collections.abc import Awaitable, Callable
 
 from sqlalchemy import Select, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -6,6 +7,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.clock import Clock
 from app.db.models import RunEvent
 from app.schemas.events import PAYLOAD_TYPES, EventType, NewEvent, StoredEvent
+
+ApplyStep = Callable[[AsyncSession, StoredEvent], Awaitable[None]]
 
 
 def to_stored(row: RunEvent) -> StoredEvent:
@@ -49,7 +52,9 @@ class EventStore:
         self._session_factory = session_factory
         self._clock = clock
 
-    async def append(self, event: NewEvent) -> StoredEvent:
+    async def append(
+        self, event: NewEvent, apply: ApplyStep | None = None
+    ) -> StoredEvent:
         row = RunEvent(
             suite_id=event.suite_id,
             run_id=event.run_id,
@@ -60,8 +65,12 @@ class EventStore:
         )
         async with self._session_factory() as session:
             session.add(row)
+            await session.flush()
+            stored = to_stored(row)
+            if apply is not None:
+                await apply(session, stored)
             await session.commit()
-            return to_stored(row)
+            return stored
 
     async def read_all(self, after_id: int = 0) -> list[StoredEvent]:
         query = select(RunEvent).where(RunEvent.id > after_id).order_by(RunEvent.id)

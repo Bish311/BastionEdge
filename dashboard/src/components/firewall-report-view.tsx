@@ -1,7 +1,8 @@
 import { Badge } from "@/components/ui/badge";
 import type { FirewallReport } from "@/lib/api-client";
 import { findingLabel } from "@/lib/finding-labels";
-import { formatMs, revealInvisible } from "@/lib/format";
+import { formatMs } from "@/lib/format";
+import { revealInvisible } from "@/lib/invisible";
 
 export function FirewallReportView({ report }: { report: FirewallReport }) {
   return (

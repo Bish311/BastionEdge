@@ -28,7 +28,7 @@ async def test_store_emitter_appends_projects_and_publishes(
     redis = Redis.from_url(redis_url, decode_responses=True)
     bus = RunEventBus(redis)
     store = EventStore(session_factory, fixed_clock)
-    emitter = StoreEmitter(store, session_factory, bus, None, RUN_ID)
+    emitter = StoreEmitter(store, bus, None, RUN_ID)
     subscription = await bus.subscribe(RUN_ID)
     payload = RunStarted(
         defense_mode=DefenseMode.naive,

@@ -759,6 +759,24 @@
         "title": "RunView",
         "type": "object"
       },
+      "SpendLimits": {
+        "properties": {
+          "max_run_cost_micro_usd": {
+            "title": "Max Run Cost Micro Usd",
+            "type": "integer"
+          },
+          "max_suite_cost_micro_usd": {
+            "title": "Max Suite Cost Micro Usd",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "max_suite_cost_micro_usd",
+          "max_run_cost_micro_usd"
+        ],
+        "title": "SpendLimits",
+        "type": "object"
+      },
       "SuiteAccepted": {
         "properties": {
           "report_url": {
@@ -803,8 +821,7 @@
             "type": "integer"
           },
           "status": {
-            "title": "Status",
-            "type": "string"
+            "$ref": "#/components/schemas/SuiteStatus"
           },
           "total_cost_micro_usd": {
             "title": "Total Cost Micro Usd",
@@ -837,6 +854,16 @@
         ],
         "title": "SuiteRequest",
         "type": "object"
+      },
+      "SuiteStatus": {
+        "enum": [
+          "RUNNING",
+          "completed",
+          "aborted_budget",
+          "interrupted"
+        ],
+        "title": "SuiteStatus",
+        "type": "string"
       },
       "ToolCallSummaryView": {
         "properties": {
@@ -1265,6 +1292,24 @@
         "summary": "Scan Pdf"
       }
     },
+    "/api/v1/limits": {
+      "get": {
+        "operationId": "get_limits_api_v1_limits_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpendLimits"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Limits"
+      }
+    },
     "/api/v1/runs": {
       "get": {
         "operationId": "get_runs_api_v1_runs_get",
@@ -1427,6 +1472,22 @@
               "format": "uuid",
               "title": "Run Id",
               "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "last-event-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Last-Event-Id"
             }
           }
         ],

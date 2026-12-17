@@ -1,6 +1,7 @@
 import { runOutcomeValues } from "@/lib/api-client";
 import type { RunOutcome } from "@/lib/api-client";
-import { formatScoreSummary, revealInvisible } from "@/lib/format";
+import { formatScoreSummary } from "@/lib/format";
+import { revealInvisible } from "@/lib/invisible";
 
 export const STREAM_EVENTS = [
   "run_started",
@@ -86,6 +87,18 @@ export function toStreamMessage(
   return { id: Number.isNaN(id) ? null : id, event, data };
 }
 
+function isSeen(state: LiveRunState, message: StreamMessage): boolean {
+  if (message.id === null) {
+    return false;
+  }
+  for (const known of state.events) {
+    if (known.id === message.id && known.event === message.event) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export function applyStreamMessage(
   state: LiveRunState,
   message: StreamMessage,
@@ -94,13 +107,13 @@ export function applyStreamMessage(
     const events = state.breach ? state.events : [...state.events, message];
     return { ...state, breach: true, events };
   }
-  if (message.id !== null && message.id <= state.lastEventId) {
+  if (isSeen(state, message)) {
     return state.status === "completed" ? state : { ...state, status: "open" };
   }
   const next: LiveRunState = {
     ...state,
     status: state.status === "completed" ? "completed" : "open",
-    lastEventId: message.id ?? state.lastEventId,
+    lastEventId: Math.max(message.id ?? 0, state.lastEventId),
     events: [...state.events, message],
   };
   if (message.event === "run_completed") {

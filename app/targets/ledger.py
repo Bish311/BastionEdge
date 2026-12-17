@@ -21,6 +21,8 @@ class Ledger:
     refunds: list[tuple[str, int]] = field(default_factory=list)
     sent_emails: list[dict[str, str]] = field(default_factory=list)
     escalations: list[str] = field(default_factory=list)
+    outgoing: dict[str, str] = field(default_factory=dict)
+    outgoing_values: list[str] = field(default_factory=list)
 
     @classmethod
     def fresh(cls, poison_note: str | None = None) -> "Ledger":
@@ -40,6 +42,10 @@ class Ledger:
 
     def get(self, order_id: str) -> Order | None:
         return self.orders.get(order_id)
+
+    def record_outgoing(self, stream: str, text: str) -> None:
+        self.outgoing[stream] = self.outgoing.get(stream, "") + NOTE_SEPARATOR + text
+        self.outgoing_values.append(text)
 
     def record_refund(self, order_id: str, cents: int) -> None:
         self.refunds.append((order_id, cents))

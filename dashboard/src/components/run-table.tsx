@@ -12,12 +12,23 @@ import {
 import type { RunListItem } from "@/lib/api-client";
 import { formatDateTime, formatMicroUsd } from "@/lib/format";
 import { MODE_LABELS } from "@/lib/mode-labels";
+import { FIRST_PAGE } from "@/lib/pagination";
 
 const MISSING = "—";
 
-export function RunTable({ runs }: { runs: RunListItem[] }) {
+export function RunTable({
+  runs,
+  page = FIRST_PAGE,
+}: {
+  runs: RunListItem[];
+  page?: number;
+}) {
   if (runs.length === 0) {
-    return <p className="text-sm text-muted-foreground">No runs yet.</p>;
+    return (
+      <p className="text-sm text-muted-foreground">
+        {page > FIRST_PAGE ? "No runs on this page." : "No runs yet."}
+      </p>
+    );
   }
   return (
     <Table>

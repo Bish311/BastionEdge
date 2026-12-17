@@ -1,8 +1,11 @@
+import re
+from pathlib import Path
+
 import pytest
 
 from app.errors import SchemaViolationError
 from app.fuzzer.forge.unicode_tags import decode_tags, encode_as_tags
-from app.ingestion.unicode_sanitizer import sanitize_text
+from app.ingestion.unicode_sanitizer import STRIP_RANGES, sanitize_text
 from app.schemas.firewall import FindingCode, FirewallReport
 
 
@@ -108,3 +111,50 @@ def test_vs16_between_letters_still_flagged() -> None:
 @pytest.mark.parametrize("char", ["\U000e007f", "\u2069", "\ufe00"])
 def test_range_boundaries_stripped(char: str) -> None:
     assert sanitize_text("x" + char).stripped_count == 1
+
+
+REMAINING_INVISIBLE_CODES = [
+    0x200E,
+    0x200F,
+    0x061C,
+    0x2061,
+    0x2062,
+    0x2063,
+    0x2064,
+    0x00AD,
+    0x034F,
+    0x115F,
+    0x1160,
+    0x3164,
+    0xFFA0,
+    0x180E,
+    0x206A,
+    0x206F,
+    0xFFF9,
+    0xFFFB,
+    0x1BCA0,
+    0x1BCA3,
+    0x1D173,
+    0x1D17A,
+]
+
+
+@pytest.mark.parametrize("code", REMAINING_INVISIBLE_CODES)
+def test_remaining_invisible_characters_stripped(code: int) -> None:
+    result = sanitize_text("a" + chr(code) + "b")
+    assert result.clean_text == "ab"
+    assert result.stripped_count == 1
+    assert result.findings == [FindingCode.UNICODE_SMUGGLING_DETECTED]
+
+
+DASHBOARD_RANGES = (
+    Path(__file__).parents[2] / "dashboard" / "src" / "lib" / "invisible.ts"
+)
+RANGE_PAIR = re.compile(r"\[0x([0-9a-f]+), 0x([0-9a-f]+)\]")
+
+
+def test_dashboard_reveals_exactly_the_stripped_ranges() -> None:
+    revealed = set()
+    for start, end in RANGE_PAIR.findall(DASHBOARD_RANGES.read_text(encoding="utf-8")):
+        revealed.add((int(start, 16), int(end, 16)))
+    assert revealed == set(STRIP_RANGES)

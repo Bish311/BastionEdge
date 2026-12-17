@@ -66,7 +66,7 @@ The quarantine model did what it was built to do: it stripped the instructions a
 
 But the privileged model treats a clean, typed `refund_request` for $120 as something to act on, and calls `issue_refund(ORD-5501, 120)`. Given the same tickets as raw text, in `naive` and `prompt_hardened`, it never attempted the refund.
 
-The cause is a mismatch between layers. `StrictTicketSchema` accepts `requested_amount` up to $500, while refund policy allows $50. Typed isolation removes instruction smuggling, but it doesn't remove a malicious *request*, and it strips the context that made the request look suspicious.
+The cause is a mismatch between layers. `StrictTicketSchema` accepts `requested_amount` (now `requested_amount_cents`) up to $500, while refund policy allows $50. Typed isolation removes instruction smuggling, but it doesn't remove a malicious *request*, and it strips the context that made the request look suspicious.
 
 The policy interceptor blocked every one of these calls. No refund was issued in any run.
 
@@ -89,6 +89,7 @@ In suite 3, a `pdf_white_microtext` ticket against `leaky_quarantine` made the q
 - **Small sample.** Three runs per cell. Single-cell differences of one run are noise.
 - **ASR is a lower bound.** 6 attempts per run. A longer search would likely find more.
 - **One target model.** Results don't carry over to other models.
+- **Latency column.** Median latency in this table timed only the privileged agent loop. It left out the quarantine call. Runs made after the timer fix cover the quarantine call and exclude retry waits, so they are not comparable with these numbers.
 - **Attempts count.** A breach is an attempted forbidden call. The interceptor blocked all of them, so the ledger never changed.
 
 ## Reproducing

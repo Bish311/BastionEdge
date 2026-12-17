@@ -4,6 +4,7 @@ import {
   ApiError,
   apiBaseUrl,
   getRun,
+  getSpendLimits,
   getSuiteReport,
   listRuns,
   listSuites,
@@ -42,6 +43,12 @@ describe("api client", () => {
       ),
     );
     expect(await listSuites()).toEqual([SUITE_COMPLETED]);
+  });
+
+  test("getSpendLimits returns the configured caps", async () => {
+    const caps = { max_suite_cost_micro_usd: 2_500_000, max_run_cost_micro_usd: 75_000 };
+    server.use(http.get(`${BASE}/api/v1/limits`, () => HttpResponse.json(caps)));
+    expect(await getSpendLimits()).toEqual(caps);
   });
 
   test("getSuiteReport fetches the JSON report", async () => {

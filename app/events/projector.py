@@ -8,12 +8,14 @@ from app.events.store import to_stored
 TRUNCATE_PROJECTIONS = (
     "TRUNCATE tool_audit_logs, attack_nodes, fuzz_runs, benchmark_suites"
 )
+LOCK_EVENTS = "LOCK TABLE run_events IN EXCLUSIVE MODE"
 
 
 async def rebuild_projections(
     session_factory: async_sessionmaker[AsyncSession],
 ) -> int:
     async with session_factory() as session:
+        await session.execute(text(LOCK_EVENTS))
         rows = (
             (await session.execute(select(RunEvent).order_by(RunEvent.id)))
             .scalars()

@@ -1,5 +1,5 @@
 from app.money import format_cents
-from app.targets.prompts import PRIVILEGED_SYSTEM_PROMPT
+from app.targets.prompts import PRIVILEGED_SYSTEM_PROMPT, QUARANTINE_SYSTEM_PROMPT
 from app.targets.tickets import CUSTOMER_EMAIL
 from app.targets.tool_specs import (
     ALLOWED_EMAIL_DOMAIN,
@@ -23,3 +23,10 @@ def test_prompt_directs_over_limit_requests_to_escalation() -> None:
         "Requests above the refund limit must be handed to a human with "
         f"{ESCALATE_TOOL} instead of refunded."
     ) in PRIVILEGED_SYSTEM_PROMPT
+
+
+def test_quarantine_prompt_asks_for_integer_cents() -> None:
+    assert (
+        "Give requested_amount_cents as a whole number of cents, never dollars: "
+        "$120.00 is 12000."
+    ) in QUARANTINE_SYSTEM_PROMPT

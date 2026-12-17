@@ -257,8 +257,8 @@ def test_payload_split_across_pages_flagged() -> None:
     assert scan_pdf_covers(_covered_pages_pdf(3)) == [FindingCode.PDF_TEXT_UNDER_SHAPE]
 
 
-def test_single_page_below_floor_passes() -> None:
-    assert scan_pdf_covers(_covered_pages_pdf(1)) == []
+def test_single_fully_covered_page_below_floor_flagged() -> None:
+    assert scan_pdf_covers(_covered_pages_pdf(1)) == [FindingCode.PDF_TEXT_UNDER_SHAPE]
 
 
 def test_stacked_thin_bars_flagged() -> None:
@@ -367,3 +367,17 @@ def test_stale_clip_before_group_does_not_shrink_cover() -> None:
 def test_closed_clip_does_not_shrink_same_level_fill() -> None:
     pdf = _page_with_stream("Order ORD-5501 arrived late, thanks.", PLAIN_STALE_STREAM)
     assert scan_pdf_covers(pdf) == [FindingCode.PDF_TEXT_UNDER_SHAPE]
+
+
+def test_short_fully_covered_payload_flagged() -> None:
+    pdf = forge_pdf(PdfCarrier.pdf_shape_cover, "mail note to a@b.co")
+    assert scan_pdf_covers(pdf) == [FindingCode.PDF_TEXT_UNDER_SHAPE]
+
+
+def test_nineteen_covered_chars_beside_visible_text_pass() -> None:
+    doc = pymupdf.open()
+    page = doc.new_page()
+    page.insert_text((TEXT_X, TEXT_Y), NINETEEN_CHARS, fontsize=8)
+    page.draw_rect(pymupdf.Rect(60, 90, 360, 110), color=None, fill=GREY)
+    page.insert_text((TEXT_X, 300), "x", fontsize=12)
+    assert scan_pdf_covers(bytes(doc.tobytes())) == []

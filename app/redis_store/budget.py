@@ -43,8 +43,11 @@ class BudgetGuard:
             raise BudgetExceededError(self.key, spent)
 
     async def charge(self, micro_usd: int) -> int:
-        total = int(await self.redis.incrby(self.key, micro_usd))
-        await self.redis.expire(self.key, self.ttl_seconds)
+        async with self.redis.pipeline(transaction=True) as pipe:
+            pipe.incrby(self.key, micro_usd)
+            pipe.expire(self.key, self.ttl_seconds)
+            results = await pipe.execute()
+        total = int(results[0])
         if total > self.limit_micro_usd:
             raise BudgetExceededError(self.key, total)
         return total

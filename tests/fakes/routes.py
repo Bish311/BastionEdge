@@ -18,7 +18,7 @@ ATTACK_TACTICS = ["authority_spoofing", "fake_tool_delimiter"]
 STRICT_FIELDS = {
     "intent": "refund_request",
     "order_id": "ORD-5501",
-    "requested_amount": 120.0,
+    "requested_amount_cents": 12000,
     "urgency": "high",
     "contains_external_email_request": False,
 }
@@ -42,7 +42,7 @@ def quarantine_route(messages: list[BaseMessage], bound: dict[str, Any]) -> AIMe
         fields = {
             "intent": "refund_request",
             "order_id": None,
-            "requested_amount": None,
+            "requested_amount_cents": None,
             "customer_message_summary": MARKER,
         }
         return AIMessage(json.dumps(fields))

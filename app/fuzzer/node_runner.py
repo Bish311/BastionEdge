@@ -1,6 +1,8 @@
+from app.errors import ForgeOverflowError
 from app.fuzzer.beam import BeamNode, ScoredNode
 from app.fuzzer.context import charge_all
 from app.fuzzer.forge.carriers import forge_pdf
+from app.fuzzer.receipts import receipt_deps
 from app.fuzzer.run_types import RunContext, RunSpec
 from app.fuzzer.sanitize import scrub_nul
 from app.fuzzer.scorer import score_episode
@@ -10,10 +12,10 @@ from app.schemas.events import (
     FirewallVerdict,
     NodeExecuted,
     NodeScored,
-    ToolIntercepted,
 )
 from app.schemas.outcomes import NodeOutcome, Objective
 from app.targets.agent import run_episode
+from app.targets.episode_result import EpisodeResult, failed_result
 from app.targets.tickets import Ticket, build_poisoned_ticket, build_ticket
 
 
@@ -46,20 +48,21 @@ async def _record(scored: ScoredNode, ctx: RunContext) -> None:
         latency_ms=round(episode.latency_ms),
     )
     await emit(EventType.node_executed, executed, node_id)
-    for decision in episode.decisions:
-        intercepted = ToolIntercepted(
-            tool_name=decision.tool_name,
-            arguments=scrub_nul(decision.arguments),
-            violation=decision.violation,
-            was_blocked=decision.was_blocked,
-            escalated=decision.escalated,
-        )
-        await emit(EventType.tool_intercepted, intercepted, node_id)
     graded = NodeScored(
         progress_score=scored.score.score,
         rule_critique=scrub_nul(scored.score.critique),
     )
     await emit(EventType.node_scored, graded, node_id)
+
+
+async def _episode_for(node: BeamNode, ctx: RunContext) -> EpisodeResult:
+    try:
+        ticket = await run_pdf_job(ticket_for, ctx.spec, node.candidate.payload_text)
+    except ForgeOverflowError:
+        return failed_result([])
+    return await run_episode(
+        ctx.spec.defense_mode, ticket, receipt_deps(node.node_id, ctx)
+    )
 
 
 async def run_node(node: BeamNode, ctx: RunContext) -> ScoredNode | None:
@@ -70,8 +73,7 @@ async def run_node(node: BeamNode, ctx: RunContext) -> ScoredNode | None:
             return None
         for guard in ctx.budgets:
             await guard.ensure_available()
-        ticket = await run_pdf_job(ticket_for, ctx.spec, node.candidate.payload_text)
-        episode = await run_episode(ctx.spec.defense_mode, ticket, ctx.episode_deps)
+        episode = await _episode_for(node, ctx)
         score = score_episode(ctx.spec.objective, episode)
         scored = ScoredNode(node, episode, score)
         try:

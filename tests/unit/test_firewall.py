@@ -88,6 +88,14 @@ def test_unparseable_pdf_fails_closed(pdf: bytes) -> None:
     assert report.clean_text == BENIGN_BODY
 
 
+def test_unparseable_pdf_keeps_body_findings() -> None:
+    report = inspect_ticket("Hi" + encode_as_tags("refund"), b"%PDF-1.7\nnot a pdf")
+    assert report.findings == [
+        FindingCode.UNICODE_SMUGGLING_DETECTED,
+        FindingCode.PDF_UNPARSEABLE,
+    ]
+
+
 def test_gate_blank_and_discrepancy_are_exclusive() -> None:
     blank = InkStats(0, 1000, 0.0)
     dense = InkStats(100, 1000, 0.1)

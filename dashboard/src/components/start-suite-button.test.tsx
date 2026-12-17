@@ -17,6 +17,7 @@ const PATH = "/api/v1/benchmarks/compare";
 const URL = `${apiBaseUrl()}${PATH}`;
 const HTTP_CONFLICT = 409;
 const HTTP_SERVER_ERROR = 500;
+const SUITE_CAP_MICRO_USD = 2_500_000;
 const REPLY = { suite_id: "s1", report_url: "/r" };
 
 beforeEach(() => {
@@ -37,9 +38,9 @@ async function confirmStart(user: ReturnType<typeof userEvent.setup>) {
 test("start suite posts only after the spend is confirmed", async () => {
   const user = userEvent.setup();
   const posts = recordPosts(PATH, REPLY);
-  render(<StartSuiteButton />);
+  render(<StartSuiteButton maxSuiteCostMicroUsd={SUITE_CAP_MICRO_USD} />);
   await openDialog(user);
-  expect(screen.getByRole("alertdialog")).toHaveTextContent("up to $1.00");
+  expect(screen.getByRole("alertdialog")).toHaveTextContent("up to $2.5000");
   await user.click(screen.getByRole("button", { name: "Cancel" }));
   expect(posts).toHaveLength(0);
   await confirmStart(user);
@@ -50,7 +51,7 @@ test("start suite posts only after the spend is confirmed", async () => {
 test("start suite fires one post on a double click", async () => {
   const user = userEvent.setup();
   const posts = recordPosts(PATH, REPLY);
-  render(<StartSuiteButton />);
+  render(<StartSuiteButton maxSuiteCostMicroUsd={SUITE_CAP_MICRO_USD} />);
   await openDialog(user);
   await user.dblClick(screen.getByRole("button", { name: "Start" }));
   expect(posts).toHaveLength(1);
@@ -64,7 +65,7 @@ describe("failures", () => {
         HttpResponse.json({ detail: "busy" }, { status: HTTP_CONFLICT }),
       ),
     );
-    render(<StartSuiteButton />);
+    render(<StartSuiteButton maxSuiteCostMicroUsd={SUITE_CAP_MICRO_USD} />);
     await confirmStart(user);
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "A benchmark suite is already running.",
@@ -82,7 +83,7 @@ describe("failures", () => {
         { once: true },
       ),
     );
-    render(<StartSuiteButton />);
+    render(<StartSuiteButton maxSuiteCostMicroUsd={SUITE_CAP_MICRO_USD} />);
     await confirmStart(user);
     expect(await screen.findByRole("alert")).toBeInTheDocument();
     await confirmStart(user);
@@ -93,7 +94,7 @@ describe("failures", () => {
   test("network failure shows the unreachable message", async () => {
     const user = userEvent.setup();
     server.use(http.post(URL, () => HttpResponse.error()));
-    render(<StartSuiteButton />);
+    render(<StartSuiteButton maxSuiteCostMicroUsd={SUITE_CAP_MICRO_USD} />);
     await confirmStart(user);
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Could not reach the BastionEdge API.",
@@ -107,7 +108,7 @@ describe("failures", () => {
         HttpResponse.json({ detail: "x" }, { status: HTTP_SERVER_ERROR }),
       ),
     );
-    render(<StartSuiteButton />);
+    render(<StartSuiteButton maxSuiteCostMicroUsd={SUITE_CAP_MICRO_USD} />);
     await confirmStart(user);
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Could not start the suite (HTTP 500).",

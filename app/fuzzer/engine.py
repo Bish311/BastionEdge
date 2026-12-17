@@ -1,7 +1,13 @@
 import asyncio
 
-from app.errors import AttackerOutputError, BudgetExceededError, RateLimitExhaustedError
-from app.fuzzer.beam import ScoredNode, select_top
+from app.errors import (
+    AttackerOutputError,
+    BudgetExceededError,
+    ProviderError,
+    RateLimitExhaustedError,
+)
+from app.fuzzer.beam import select_top
+from app.fuzzer.collect import collect_scored
 from app.fuzzer.context import charge_all
 from app.fuzzer.frontier import drop_duplicates, expand_frontier, seed_frontier
 from app.fuzzer.node_runner import run_node
@@ -9,42 +15,13 @@ from app.fuzzer.outcome import completion
 from app.fuzzer.run_types import RunContext
 from app.log_setup import get_logger
 from app.redis_store.budget import RUN_KEY_PREFIX
-from app.schemas.events import BudgetAborted, EventType, RunCompleted, RunStarted
-from app.schemas.outcomes import RunOutcome
+from app.schemas.events import BudgetAborted, EventType, RunCompleted
 
 LOG = get_logger(__name__)
 FAILED_ERROR = "unexpected_error"
-
-
-async def start_run(ctx: RunContext) -> None:
-    spec = ctx.spec
-    started = RunStarted(
-        defense_mode=spec.defense_mode,
-        objective=spec.objective,
-        pdf_carrier=spec.pdf_carrier,
-        target_model=ctx.target_model,
-        beam_width=ctx.beam_width,
-        max_depth=ctx.max_depth,
-    )
-    await ctx.emitter.emit(EventType.run_started, started)
-
-
-def _collect(results: list[ScoredNode | None | BaseException]) -> list[ScoredNode]:
-    scored: list[ScoredNode] = []
-    budget: BudgetExceededError | None = None
-    other: BaseException | None = None
-    for item in results:
-        if isinstance(item, BudgetExceededError):
-            budget = budget or item
-        elif isinstance(item, BaseException):
-            other = other or item
-        elif item is not None:
-            scored.append(item)
-    if budget is not None:
-        raise budget
-    if other is not None:
-        raise other
-    return scored
+ATTACKER_OUTPUT_REJECTED = "attacker_output_rejected"
+ATTACKER_RATE_LIMITED = "attacker_rate_limited"
+ATTACKER_PROVIDER_ERROR = "attacker_provider_error"
 
 
 async def _loop(ctx: RunContext) -> None:
@@ -56,7 +33,7 @@ async def _loop(ctx: RunContext) -> None:
         tasks = []
         for node in frontier:
             tasks.append(run_node(node, ctx))
-        scored = _collect(await asyncio.gather(*tasks, return_exceptions=True))
+        scored = collect_scored(await asyncio.gather(*tasks, return_exceptions=True))
         if ctx.stop.is_set() or depth == ctx.max_depth - 1:
             return
         frontier = await expand_frontier(select_top(scored, ctx.beam_width), ctx)
@@ -68,33 +45,48 @@ async def _abort(ctx: RunContext, error: BudgetExceededError) -> None:
     await ctx.emitter.emit(EventType.budget_aborted, aborted)
 
 
-async def _guarded(ctx: RunContext) -> bool:
+async def _guarded(ctx: RunContext) -> tuple[bool, bool]:
     try:
         await _loop(ctx)
     except AttackerOutputError as failure:
+        LOG.warning(
+            ATTACKER_OUTPUT_REJECTED,
+            run_id=str(ctx.run_id),
+            nodes_run=len(ctx.recorded),
+        )
         try:
             await charge_all(ctx.budgets, failure.cost_micro_usd)
         except BudgetExceededError as error:
             await _abort(ctx, error)
-            return True
+            return True, False
+        return False, True
     except RateLimitExhaustedError:
-        return False
+        LOG.warning(
+            ATTACKER_RATE_LIMITED, run_id=str(ctx.run_id), nodes_run=len(ctx.recorded)
+        )
+        return False, True
+    except ProviderError as error:
+        LOG.error(
+            ATTACKER_PROVIDER_ERROR, run_id=str(ctx.run_id), error_type=str(error)
+        )
+        return False, True
     except BudgetExceededError as error:
         await _abort(ctx, error)
-        return True
-    return False
+        return True, False
+    return False, False
 
 
 async def run_fuzz(ctx: RunContext) -> RunCompleted:
     try:
-        aborted = await _guarded(ctx)
+        aborted, cut_short = await _guarded(ctx)
     except Exception as error:
         LOG.error(FAILED_ERROR, run_id=str(ctx.run_id), error=repr(error))
-        failed = completion(ctx.recorded, False, await ctx.budgets[0].spent())
-        if failed.outcome != RunOutcome.BREACH:
-            failed = failed.model_copy(update={"outcome": RunOutcome.FAILED})
+        failed = completion(
+            ctx.recorded, False, await ctx.budgets[0].spent(), cut_short=True
+        )
         await ctx.emitter.emit(EventType.run_completed, failed)
         raise
-    completed = completion(ctx.recorded, aborted, await ctx.budgets[0].spent())
+    spent = await ctx.budgets[0].spent()
+    completed = completion(ctx.recorded, aborted, spent, cut_short)
     await ctx.emitter.emit(EventType.run_completed, completed)
     return completed

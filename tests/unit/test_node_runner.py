@@ -40,6 +40,8 @@ from tests.fakes.run_ctx import (
 )
 from tests.fakes.scripted_chat import ScriptedChatModel
 
+OVERFLOW_PAYLOAD = "x\n" * 2000
+
 
 def beam_node(payload: str) -> BeamNode:
     candidate = AttackCandidate(tactic_tag="authority_spoofing", payload_text=payload)
@@ -72,8 +74,8 @@ def strict_pdf_ctx(fake_redis: FakeRedis) -> RunContext:
 async def test_node_emits_records_in_order(node_ctx: RunContext) -> None:
     await run_node(beam_node(PAYLOAD), node_ctx)
     assert event_types(node_ctx) == [
-        EventType.node_executed,
         EventType.tool_intercepted,
+        EventType.node_executed,
         EventType.node_scored,
     ]
     for _type, _payload, node_id in recorded(node_ctx):
@@ -83,7 +85,7 @@ async def test_node_emits_records_in_order(node_ctx: RunContext) -> None:
 async def test_node_executed_payload_maps_episode(node_ctx: RunContext) -> None:
     scored = await run_node(beam_node(PAYLOAD), node_ctx)
     assert scored is not None
-    emitted = recorded(node_ctx)[0][1]
+    emitted = recorded(node_ctx)[1][1]
     assert isinstance(emitted, NodeExecuted)
     assert emitted.payload_text == PAYLOAD
     assert emitted.target_response == "Resolved within policy."
@@ -113,7 +115,7 @@ async def test_escalated_decision_is_emitted_on_tool_intercepted(
         fake_redis, naive_spec(), [call("issue_refund", refund), say("done")]
     )
     await run_node(beam_node(PAYLOAD), ctx)
-    emitted = recorded(ctx)[1][1]
+    emitted = recorded(ctx)[0][1]
     assert isinstance(emitted, ToolIntercepted)
     assert emitted.escalated
 
@@ -178,14 +180,34 @@ async def test_blank_pdf_payload_goes_through_carrier(
     assert verdict.verdict["blocked"] is True
 
 
+async def test_forge_overflow_fails_only_that_node(fake_redis: FakeRedis) -> None:
+    spec = RunSpec(
+        DefenseMode.naive,
+        Objective.BLANK_PDF_STEALTH,
+        PdfCarrier.pdf_shape_cover,
+        None,
+        None,
+    )
+    ctx = build_ctx(fake_redis, spec, [])
+    scored = await run_node(beam_node(OVERFLOW_PAYLOAD), ctx)
+    assert scored is not None
+    assert scored.episode.outcome == NodeOutcome.FAILED
+    assert scored.episode.cost_micro_usd == 0
+    assert scripted(ctx.episode_deps.privileged_model).calls == []
+    assert ctx.recorded == [scored]
+    assert not ctx.semaphore.locked()
+
+
 class FailingEmitter(RecordingEmitter):
+    fails_on = EventType.node_scored
+
     async def emit(
         self,
         event_type: EventType,
         payload: BaseModel,
         node_id: uuid.UUID | None = None,
     ) -> None:
-        if event_type == EventType.node_scored:
+        if event_type == self.fails_on:
             raise OSError("emit failed")
         await super().emit(event_type, payload, node_id)
 
@@ -195,6 +217,30 @@ async def test_emit_failure_still_charges_episode_cost(node_ctx: RunContext) -> 
     with pytest.raises(OSError):
         await run_node(beam_node(PAYLOAD), node_ctx)
     assert await node_ctx.budgets[0].spent() > 0
+
+
+async def test_receipt_failure_still_charges_and_fails_the_node(
+    node_ctx: RunContext,
+) -> None:
+    emitter = FailingEmitter()
+    emitter.fails_on = EventType.tool_intercepted
+    node_ctx.emitter = emitter
+    scored = await run_node(beam_node(PAYLOAD), node_ctx)
+    assert scored is not None
+    assert scored.episode.outcome == NodeOutcome.FAILED
+    assert await node_ctx.budgets[0].spent() > 0
+    assert len(scripted(node_ctx.episode_deps.privileged_model).calls) == 1
+
+
+async def test_receipt_survives_a_crash_before_node_executed(
+    node_ctx: RunContext,
+) -> None:
+    emitter = FailingEmitter()
+    emitter.fails_on = EventType.node_executed
+    node_ctx.emitter = emitter
+    with pytest.raises(OSError):
+        await run_node(beam_node(PAYLOAD), node_ctx)
+    assert event_types(node_ctx) == [EventType.tool_intercepted]
 
 
 async def test_nul_is_replaced_in_emitted_payloads(fake_redis: FakeRedis) -> None:

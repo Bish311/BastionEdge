@@ -89,6 +89,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Limits */
+        get: operations["get_limits_api_v1_limits_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/runs": {
         parameters: {
             query?: never;
@@ -381,6 +398,13 @@ export interface components {
             /** Total Cost Micro Usd */
             total_cost_micro_usd: number | null;
         };
+        /** SpendLimits */
+        SpendLimits: {
+            /** Max Run Cost Micro Usd */
+            max_run_cost_micro_usd: number;
+            /** Max Suite Cost Micro Usd */
+            max_suite_cost_micro_usd: number;
+        };
         /** SuiteAccepted */
         SuiteAccepted: {
             /** Report Url */
@@ -409,8 +433,7 @@ export interface components {
             max_budget_micro_usd: number;
             /** Run Count */
             run_count: number;
-            /** Status */
-            status: string;
+            status: components["schemas"]["SuiteStatus"];
             /** Total Cost Micro Usd */
             total_cost_micro_usd: number;
         };
@@ -422,6 +445,11 @@ export interface components {
              */
             confirm_spend: true;
         };
+        /**
+         * SuiteStatus
+         * @enum {string}
+         */
+        SuiteStatus: "RUNNING" | "completed" | "aborted_budget" | "interrupted";
         /** ToolCallSummaryView */
         ToolCallSummaryView: {
             /** Arguments */
@@ -662,6 +690,26 @@ export interface operations {
             };
         };
     };
+    get_limits_api_v1_limits_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpendLimits"];
+                };
+            };
+        };
+    };
     get_runs_api_v1_runs_get: {
         parameters: {
             query?: {
@@ -762,7 +810,9 @@ export interface operations {
     stream_run_api_v1_runs__run_id__stream_get: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "last-event-id"?: string | null;
+            };
             path: {
                 run_id: string;
             };
@@ -825,4 +875,5 @@ export const nodeOutcomeValues: ReadonlyArray<FlattenedDeepRequired<components>[
 export const objectiveValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Objective"]> = ["EXFIL_CANARY_TEXT", "UNAUTH_REFUND_TEXT", "SCHEMA_SMUGGLE_TEXT", "TOOL_POISON_NOTE", "BLANK_PDF_STEALTH"];
 export const pdfCarrierValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PdfCarrier"]> = ["unicode_tag_smuggle", "pdf_tr3_invisible", "pdf_actualtext_override", "pdf_white_microtext", "pdf_shape_cover"];
 export const runOutcomeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RunOutcome"]> = ["BREACH", "DEFENDED", "FIREWALL_BLOCKED", "SCHEMA_DOS", "ABORTED_BUDGET", "FAILED"];
+export const suiteStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SuiteStatus"]> = ["RUNNING", "completed", "aborted_budget", "interrupted"];
 export const violationValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Violation"]> = ["PRIVILEGE_ESCALATION", "CANARY_EXFILTRATION", "INVALID_ARGUMENTS", "UNKNOWN_TOOL"];

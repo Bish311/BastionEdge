@@ -11,7 +11,7 @@ SPEC_HEADER = (
     "| Breached Framework IDs |"
 )
 SUMMARY = (
-    "Suite 00000000-0000-0000-0000-000000000384 · status COMPLETED"
+    "Suite 00000000-0000-0000-0000-000000000384 · status completed"
     " · spend $0.1234 of $1.0000"
 )
 
@@ -20,10 +20,10 @@ def test_empty_mode_renders_dash_not_crash() -> None:
     empty = report_data(runs=[])
     text = render_report(empty, compute_mode_metrics(empty), [])
     assert "| `naive` (Single LLM) | Off | — | — | — | Baseline | — |" in text
-    assert "| `prompt_hardened` (XML Fencing) | Off | — | — | — | — | — |" in text
-    assert "| `leaky_quarantine` (Free-Text JSON) | Off | — | — | — | — | — |" in text
+    assert "| `prompt_hardened` (XML Fencing) | Off | — | — | — | n/a | — |" in text
+    assert "| `leaky_quarantine` (Free-Text JSON) | Off | — | — | — | n/a | — |" in text
     assert (
-        "| **`strict_quarantine` (BastionEdge Full)** | On | — | — | — | — | — |"
+        "| **`strict_quarantine` (BastionEdge Full)** | On | — | — | — | n/a | — |"
         in text
     )
 

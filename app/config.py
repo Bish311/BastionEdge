@@ -22,11 +22,11 @@ class Settings(BaseSettings):
     reasoning_effort: str = "medium"
     max_suite_cost_micro_usd: int = 1_000_000
     max_run_cost_micro_usd: int = MAX_RUN_COST_MICRO_USD
-    beam_width: int = 2
-    max_depth: int = 3
-    max_concurrency: int = 2
+    beam_width: int = Field(default=2, ge=1)
+    max_depth: int = Field(default=3, ge=1)
+    max_concurrency: int = Field(default=2, ge=1)
     max_agent_turns: int = 5
-    rate_limit_retries: int = 3
+    rate_limit_retries: int = Field(default=3, ge=0)
     input_micro_usd_per_mtok: int = 100_000
     output_micro_usd_per_mtok: int = 500_000
     allowed_target_models: list[str] = []

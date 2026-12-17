@@ -10,7 +10,7 @@ import {
   YAxis,
 } from "recharts";
 import type { ModeMetricsView } from "@/lib/api-client";
-import { formatMs, formatPct } from "@/lib/format";
+import { formatLatency, formatPct } from "@/lib/format";
 
 const CHART_HEIGHT = 240;
 const PCT_DOMAIN: [number, number] = [0, 100];
@@ -35,7 +35,7 @@ function rowsFor(
   for (const metric of metrics) {
     const value = metric[key];
     rows.push({
-      tick: value === null ? NO_DATA : metric.mode,
+      tick: metric.mode,
       value,
       shown: format(value),
     });
@@ -53,8 +53,8 @@ function WrappedTick({
 }: TickProps & { rows: Row[] }) {
   const row = rows[payload?.index ?? 0];
   const words = (row?.tick ?? "").split(WORD_SEPARATOR);
-  if (row?.value !== null && row !== undefined) {
-    words.push(row.shown);
+  if (row !== undefined) {
+    words.push(row.value === null ? NO_DATA : row.shown);
   }
   return (
     <text
@@ -143,7 +143,7 @@ export function ModeCharts({
       />
       <Chart
         label="Median latency by defense mode"
-        rows={rowsFor(metrics, "median_latency_ms", formatMs)}
+        rows={rowsFor(metrics, "median_latency_ms", formatLatency)}
         unit=" ms"
         size={size}
       />

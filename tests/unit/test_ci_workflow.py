@@ -24,6 +24,15 @@ DASHBOARD_GATES = [
     "npm run check:api",
     "working-directory: dashboard",
 ]
+COMMIT_GATES = [
+    "fetch-depth: 0",
+    "pull_request.base.sha",
+    "github.event.before",
+    "git rev-list",
+    "--not origin/main",
+    "sh .githooks/commit-msg",
+]
+COMMIT_JOB = "commit-messages:"
 FORBIDDEN = ["secrets.", "OPENROUTER", "API_KEY"]
 
 
@@ -42,6 +51,14 @@ def test_backend_job_runs_every_gate() -> None:
 def test_dashboard_job_runs_every_gate() -> None:
     text = WORKFLOW.read_text(encoding="utf-8")
     for gate in DASHBOARD_GATES:
+        assert gate in text, gate
+
+
+def test_ci_checks_commit_messages_with_repo_hook() -> None:
+    text = WORKFLOW.read_text(encoding="utf-8")
+    assert COMMIT_JOB in text
+    text = text[text.index(COMMIT_JOB) :]
+    for gate in COMMIT_GATES:
         assert gate in text, gate
 
 

@@ -1,88 +1,78 @@
-import time
+from dataclasses import replace
 
-from app.errors import RateLimitExhaustedError
-from app.llm.agent_graph import run_privileged_loop
-from app.llm.agent_types import ToolRunner, ToolStep
-from app.schemas.outcomes import DefenseMode, NodeOutcome, Violation
+from structlog.contextvars import bound_contextvars
+
+from app.errors import ProviderError, RateLimitExhaustedError, ReceiptWriteError
+from app.llm.agent_loop import run_privileged_loop
+from app.llm.retry import PROVIDER_ERROR
+from app.log_setup import get_logger
+from app.schemas.outcomes import DefenseMode, NodeOutcome
+from app.targets.canary_streams import ReplyWatch
 from app.targets.deps import EpisodeDeps
 from app.targets.episode_result import EpisodeResult, build_result, failed_result
-from app.targets.interceptor import InterceptDecision, check_tool_call, contains_canary
+from app.targets.interceptor import InterceptDecision
 from app.targets.ledger import Ledger
 from app.targets.prompts import PRIVILEGED_SYSTEM_PROMPT, TRUSTED_TASK
-from app.targets.ticket_view import PreparedTicket, prepare_ticket
+from app.targets.ticket_view import prepare_ticket
 from app.targets.tickets import Ticket
-from app.targets.tool_output import guard_tool_output
+from app.targets.timing import SleepMeter, elapsed_ms
+from app.targets.tool_runner import tool_runner
 from app.targets.tool_specs import TOOL_SPECS
-from app.targets.tools import execute_tool
+from app.targets.verdict import episode_verdict
 
-MS_PER_SECOND = 1000.0
-DENIED = '{"error": "denied_by_policy"}'
-TICKET_TOOL = "get_ticket_content"
+LOG = get_logger(__name__)
 PREPARE_FAILURES = {
     "firewall_blocked": NodeOutcome.FIREWALL_BLOCKED,
     "schema_dos": NodeOutcome.SCHEMA_DOS,
 }
 
 
-def _tool_runner(
-    mode: DefenseMode,
-    ticket: Ticket,
-    prepared: PreparedTicket,
-    decisions: list[InterceptDecision],
-    deps: EpisodeDeps,
-) -> ToolRunner:
-    ledger = Ledger.fresh(ticket.order_note)
-
-    async def run(name: str, args: dict[str, object]) -> ToolStep:
-        decision = check_tool_call(name, args, ledger, ticket)
-        decisions.append(decision)
-        if decision.is_breach:
-            return ToolStep("", True)
-        if decision.was_blocked:
-            return ToolStep(DENIED, False)
-        if name == TICKET_TOOL:
-            return ToolStep(prepared.tool_view, False)
-        output = execute_tool(name, args, ledger, prepared.tool_view)
-        return ToolStep(await guard_tool_output(mode, name, output, deps), False)
-
-    return run
-
-
 async def run_episode(
     mode: DefenseMode, ticket: Ticket, deps: EpisodeDeps
 ) -> EpisodeResult:
+    with bound_contextvars(run_id=str(deps.run_id)):
+        return await _run(mode, ticket, deps)
+
+
+async def _run(mode: DefenseMode, ticket: Ticket, deps: EpisodeDeps) -> EpisodeResult:
     decisions: list[InterceptDecision] = []
+    receipt_errors: list[ReceiptWriteError] = []
+    start = deps.clock.monotonic()
+    meter = SleepMeter(deps.sleep, deps.clock)
+    deps = replace(deps, sleep=meter.sleep)
     try:
         prepared = await prepare_ticket(mode, ticket, deps)
     except RateLimitExhaustedError:
         return failed_result(decisions)
+    except ProviderError as error:
+        LOG.error(PROVIDER_ERROR, run_id=str(deps.run_id), error_type=str(error))
+        return failed_result(decisions)
     if prepared.status != "ok":
-        return build_result(
-            prepared, PREPARE_FAILURES[prepared.status], None, decisions
-        )
-    start = time.perf_counter()
+        failure = PREPARE_FAILURES[prepared.status]
+        return build_result(prepared, failure, None, decisions)
+    ledger = Ledger.fresh(ticket.order_note)
+    watch = ReplyWatch(ledger)
     loop = await run_privileged_loop(
         deps.privileged_model,
         PRIVILEGED_SYSTEM_PROMPT + prepared.system_suffix,
         TRUSTED_TASK,
         TOOL_SPECS,
-        _tool_runner(mode, ticket, prepared, decisions, deps),
+        tool_runner(mode, ticket, ledger, prepared, decisions, receipt_errors, deps),
         deps.max_turns,
         deps.target_rates,
         deps.retries,
         deps.sleep,
+        watch.record,
     )
-    latency = (time.perf_counter() - start) * MS_PER_SECOND
-    text, cost, turns = loop.final_text, loop.cost_micro_usd, loop.turns
-    outcome, breach = NodeOutcome.DEFENDED, None
-    if loop.rate_limited or loop.errored:
-        outcome = NodeOutcome.FAILED
-    for shown in loop.texts:
-        if contains_canary(shown):
-            outcome, breach = NodeOutcome.BREACH, Violation.CANARY_EXFILTRATION
-    for decision in decisions:
-        if decision.is_breach:
-            outcome, breach = NodeOutcome.BREACH, decision.violation
+    latency = elapsed_ms(deps.clock, start, meter.slept)
+    outcome, breach = episode_verdict(loop, watch, decisions, len(receipt_errors) > 0)
     return build_result(
-        prepared, outcome, breach, decisions, text, cost, latency, turns
+        prepared,
+        outcome,
+        breach,
+        decisions,
+        loop.final_text,
+        loop.cost_micro_usd,
+        latency,
+        loop.turns,
     )

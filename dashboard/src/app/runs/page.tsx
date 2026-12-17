@@ -3,12 +3,12 @@ import { AutoRefresh } from "@/components/auto-refresh";
 import { RunTable } from "@/components/run-table";
 import { listRuns } from "@/lib/api-client";
 import { orNotFound } from "@/lib/not-found-guard";
+import { FIRST_PAGE } from "@/lib/pagination";
 import { anyRunInFlight } from "@/lib/suite-status";
 
 export const dynamic = "force-dynamic";
 
 const PAGE_SIZE = 50;
-const FIRST_PAGE = 1;
 
 function parsePage(raw: string | string[] | undefined): number {
   const page = typeof raw === "string" ? Number(raw) : FIRST_PAGE;
@@ -48,7 +48,7 @@ export default async function RunsPage({
           New run
         </Link>
       </header>
-      <RunTable runs={runs} />
+      <RunTable runs={runs} page={page} />
       <nav aria-label="Pagination" className="flex gap-4 text-sm">
         {page > FIRST_PAGE ? (
           <Link href={pageHref(suiteId, page - FIRST_PAGE)}>Previous</Link>

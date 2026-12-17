@@ -9,7 +9,7 @@ from app.events.projector import rebuild_projections
 from app.events.store import EventStore
 from app.schemas.events import EventType
 from app.schemas.outcomes import Violation
-from tests.builders import NODE_ONE, RUN_ID, scripted_events
+from tests.builders import NODE_ONE, RUN_ID, node_event, scripted_events
 
 SETUP_EVENTS = 3
 V1_PAYLOAD = {
@@ -24,7 +24,8 @@ V1_PAYLOAD = {
 async def test_rebuild_replays_v1_tool_event_without_escalated_flag(
     store: EventStore, session_factory: async_sessionmaker[AsyncSession]
 ) -> None:
-    for event in scripted_events()[:SETUP_EVENTS]:
+    setup = scripted_events()[: SETUP_EVENTS - 1] + [node_event(NODE_ONE, None, 0)]
+    for event in setup:
         await store.append(event)
     async with session_factory() as session:
         session.add(

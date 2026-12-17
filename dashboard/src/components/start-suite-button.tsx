@@ -17,8 +17,13 @@ import {
 import { Button } from "@/components/ui/button";
 import { startSuite } from "@/lib/api-client";
 import { startSuiteErrorMessage } from "@/lib/error-messages";
+import { formatMicroUsd } from "@/lib/format";
 
-export function StartSuiteButton() {
+export function StartSuiteButton({
+  maxSuiteCostMicroUsd,
+}: {
+  maxSuiteCostMicroUsd: number;
+}) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
@@ -63,7 +68,7 @@ export function StartSuiteButton() {
             <AlertDialogTitle>Start the benchmark suite?</AlertDialogTitle>
             <AlertDialogDescription>
               Start the full 36-run benchmark? It calls paid OpenRouter models
-              and can spend up to $1.00.
+              and can spend up to {formatMicroUsd(maxSuiteCostMicroUsd)}.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

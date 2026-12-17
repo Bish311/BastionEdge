@@ -1,13 +1,19 @@
 import asyncio
 import random
 import re
+from typing import Any
 
 import fakeredis.aioredis
 import pytest
 from redis.asyncio import Redis
 
 from app.errors import BudgetExceededError
-from app.redis_store.budget import BudgetGuard, run_budget_key, suite_budget_key
+from app.redis_store.budget import (
+    DEFAULT_TTL_SECONDS,
+    BudgetGuard,
+    run_budget_key,
+    suite_budget_key,
+)
 from app.redis_store.bus import RunEventBus
 from app.redis_store.dedup import PayloadDeduper
 from app.redis_store.vault import HandleVault
@@ -72,6 +78,23 @@ async def test_budget_charge_then_block(fake_redis: Redis) -> None:
     with pytest.raises(BudgetExceededError):
         await guard.ensure_available()
     assert await guard.spent() == FIRST_CHARGE + SECOND_CHARGE
+
+
+async def test_budget_charge_sets_counter_and_expiry_in_one_transaction(
+    fake_redis: Redis, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    modes: list[bool] = []
+    original = fake_redis.pipeline
+
+    def spy(transaction: bool = True, shard_hint: str | None = None) -> Any:
+        modes.append(transaction)
+        return original(transaction=transaction, shard_hint=shard_hint)
+
+    monkeypatch.setattr(fake_redis, "pipeline", spy)
+    key = suite_budget_key(SUITE_ID)
+    await BudgetGuard(fake_redis, key, LIMIT).charge(FIRST_CHARGE)
+    assert modes == [True]
+    assert 0 < await fake_redis.ttl(key) <= DEFAULT_TTL_SECONDS
 
 
 def test_budget_keys() -> None:

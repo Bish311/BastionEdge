@@ -7,7 +7,7 @@ import { RunTable } from "@/components/run-table";
 import { getSuiteReport, listRuns, markdownReportUrl } from "@/lib/api-client";
 import { formatDateTime, formatMicroUsd } from "@/lib/format";
 import { orNotFound } from "@/lib/not-found-guard";
-import { isSuiteRunning } from "@/lib/suite-status";
+import { isSuiteRunning, suiteBadgeVariant } from "@/lib/suite-status";
 
 export const dynamic = "force-dynamic";
 
@@ -32,7 +32,7 @@ export default async function SuitePage({
       <header className="space-y-2">
         <h1 className="text-2xl font-bold break-all">Suite {suite.id}</h1>
         <p className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
-          <Badge variant="outline">{suite.status}</Badge>
+          <Badge variant={suiteBadgeVariant(suite.status)}>{suite.status}</Badge>
           <span>
             {formatMicroUsd(suite.total_cost_micro_usd)} of{" "}
             {formatMicroUsd(suite.max_budget_micro_usd)}

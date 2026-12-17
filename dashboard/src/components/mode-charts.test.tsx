@@ -29,3 +29,11 @@ test("null values label the tick no data and draw no bar", () => {
   expect(screen.getAllByText("no data")).toHaveLength(12);
   expect(container.querySelectorAll(".recharts-bar-rectangle")).toHaveLength(0);
 });
+
+test("a tick keeps the mode name when the value is missing", () => {
+  render(
+    <ModeCharts metrics={EMPTY_METRICS} size={{ width: 400, height: 240 }} />,
+  );
+  expect(screen.getAllByText("naive")).toHaveLength(LABELS.length);
+  expect(screen.getAllByText("strict")).toHaveLength(LABELS.length);
+});

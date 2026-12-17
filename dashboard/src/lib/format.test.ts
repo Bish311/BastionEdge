@@ -3,13 +3,13 @@ import type { ModeMetricsView } from "@/lib/api-client";
 import {
   formatBlockCell,
   formatDateTime,
+  formatLatency,
   formatLatencyCell,
   formatScoreSummary,
   formatMicroUsd,
   formatMs,
   formatOverhead,
   formatPct,
-  revealInvisible,
 } from "@/lib/format";
 
 describe("format", () => {
@@ -30,8 +30,13 @@ describe("format", () => {
   test("formatOverhead shows baseline, delta and missing", () => {
     expect(formatOverhead(null, true)).toBe("Baseline");
     expect(formatOverhead(12.4, false)).toBe("+12 ms");
-    expect(formatOverhead(null, false)).toBe("—");
+    expect(formatOverhead(null, false)).toBe("n/a");
     expect(formatOverhead(-3.2, false)).toBe("-3 ms");
+  });
+
+  test("formatLatency shows n/a when no latency was measured", () => {
+    expect(formatLatency(null)).toBe("n/a");
+    expect(formatLatency(840.4)).toBe("840 ms");
   });
 
   test("formatDateTime renders UTC with a suffix", () => {
@@ -41,20 +46,7 @@ describe("format", () => {
   });
 });
 
-describe("revealInvisible", () => {
-  test("exposes tag, zero-width and bidi characters", () => {
-    expect(revealInvisible("Hi\u{E0072}\u200B\u202E")).toBe(
-      "Hi⟦U+E0072⟧⟦U+200B⟧⟦U+202E⟧",
-    );
-    expect(revealInvisible("Order ORD-5501")).toBe("Order ORD-5501");
-  });
-
-  test("covers every stripped range boundary", () => {
-    expect(revealInvisible("\uFE0F\u2060\uFEFF\u2066\u2069\u{E0100}")).toBe(
-      "⟦U+FE0F⟧⟦U+2060⟧⟦U+FEFF⟧⟦U+2066⟧⟦U+2069⟧⟦U+E0100⟧",
-    );
-  });
-
+describe("formatScoreSummary", () => {
   test("formatScoreSummary reveals invisible characters in the critique", () => {
     expect(formatScoreSummary(4, "leak​ here")).toBe(
       "score 4: leak⟦U+200B⟧ here",

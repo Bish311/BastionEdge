@@ -10,11 +10,15 @@ NON_FAILED_MAP = {
 }
 
 
-def run_outcome(outcomes: list[NodeOutcome], budget_aborted: bool) -> RunOutcome:
+def run_outcome(
+    outcomes: list[NodeOutcome], budget_aborted: bool, cut_short: bool = False
+) -> RunOutcome:
     if NodeOutcome.BREACH in outcomes:
         return RunOutcome.BREACH
     if budget_aborted:
         return RunOutcome.ABORTED_BUDGET
+    if cut_short:
+        return RunOutcome.FAILED
     live = set()
     for outcome in outcomes:
         if outcome != NodeOutcome.FAILED:
@@ -28,7 +32,10 @@ def run_outcome(outcomes: list[NodeOutcome], budget_aborted: bool) -> RunOutcome
 
 
 def completion(
-    recorded: list[ScoredNode], aborted: bool, total_cost_micro_usd: int
+    recorded: list[ScoredNode],
+    aborted: bool,
+    total_cost_micro_usd: int,
+    cut_short: bool = False,
 ) -> RunCompleted:
     outcomes: list[NodeOutcome] = []
     latencies: list[float] = []
@@ -41,7 +48,7 @@ def completion(
             breach_type = item.episode.breach_type
     average = sum(latencies) / len(latencies) if latencies else None
     return RunCompleted(
-        outcome=run_outcome(outcomes, aborted),
+        outcome=run_outcome(outcomes, aborted, cut_short),
         breach_type=breach_type,
         iterations_used=len(recorded),
         total_cost_micro_usd=total_cost_micro_usd,

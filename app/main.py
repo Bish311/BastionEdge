@@ -11,7 +11,7 @@ from app.api import (
     routes_lists,
     routes_runs,
 )
-from app.api.body_limit import BodyLimitMiddleware
+from app.api.recovery import recover_orphans
 from app.api.state import StateFactory, build_state
 from app.config import get_settings
 from app.log_setup import configure_logging
@@ -30,11 +30,11 @@ def create_app(
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         async with state_factory() as state:
+            await recover_orphans(state.session_factory, state.services, state.tasks)
             app.state.bastion = state
             yield
 
     app = FastAPI(lifespan=lifespan)
-    app.add_middleware(BodyLimitMiddleware)
     if origins:
         app.add_middleware(
             CORSMiddleware,

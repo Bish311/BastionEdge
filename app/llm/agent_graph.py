@@ -3,15 +3,18 @@ from typing import Any
 from langchain_core.messages import (
     AIMessage,
     BaseMessage,
-    HumanMessage,
-    SystemMessage,
     ToolMessage,
 )
 from langgraph.graph import END, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
-from app.llm.agent_types import AgentState, LoopResult, Sleep, ToolRunner, summarize
-from app.llm.cost import TokenRates
+from app.llm.agent_types import (
+    AgentState,
+    ReplyHook,
+    Sleep,
+    ToolRunner,
+    message_text,
+)
 from app.llm.gateway import ChatModel
 from app.llm.retry import guarded_reply
 
@@ -26,11 +29,15 @@ def build_agent_graph(
     max_turns: int,
     retries: int,
     sleep: Sleep,
+    on_reply: ReplyHook,
 ) -> CompiledStateGraph[AgentState, Any, Any, Any]:
     bound = model.bind_tools(tool_specs)
 
     async def agent(state: AgentState) -> dict[str, Any]:
-        return await guarded_reply(bound, state["messages"], retries, sleep)
+        result = await guarded_reply(bound, state["messages"], retries, sleep)
+        for reply in result.get("messages", []):
+            on_reply(message_text(reply))
+        return result
 
     async def tools(state: AgentState) -> dict[str, Any]:
         last = state["messages"][-1]
@@ -65,27 +72,3 @@ def build_agent_graph(
     graph.add_conditional_edges("agent", after_agent)
     graph.add_conditional_edges("tools", after_tools)
     return graph.compile()
-
-
-async def run_privileged_loop(
-    model: ChatModel,
-    system_text: str,
-    task_text: str,
-    tool_specs: list[dict[str, Any]],
-    run_tool: ToolRunner,
-    max_turns: int,
-    rates: TokenRates,
-    retries: int,
-    sleep: Sleep,
-) -> LoopResult:
-    graph = build_agent_graph(model, tool_specs, run_tool, max_turns, retries, sleep)
-    start: AgentState = {
-        "messages": [SystemMessage(system_text), HumanMessage(task_text)],
-        "turns": 0,
-        "halted": False,
-        "rate_limited": False,
-        "errored": False,
-    }
-    limit = RECURSION_PER_TURN * max_turns + RECURSION_SLACK
-    final = await graph.ainvoke(start, {"recursion_limit": limit})
-    return summarize(final, rates)

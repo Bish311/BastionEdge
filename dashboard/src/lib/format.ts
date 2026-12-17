@@ -1,8 +1,10 @@
 import type { ModeMetricsView } from "@/lib/api-client";
+import { revealInvisible } from "@/lib/invisible";
 
 const MICRO_PER_USD = 1_000_000;
 const USD_DECIMALS = 4;
 const MISSING = "—";
+const NOT_AVAILABLE = "n/a";
 
 const DATE_TIME = new Intl.DateTimeFormat("en-GB", {
   dateStyle: "medium",
@@ -22,6 +24,10 @@ export function formatMs(value: number | null): string {
   return value === null ? MISSING : `${Math.round(value)} ms`;
 }
 
+export function formatLatency(value: number | null): string {
+  return value === null ? NOT_AVAILABLE : formatMs(value);
+}
+
 export function formatOverhead(
   value: number | null,
   isBaseline: boolean,
@@ -30,7 +36,7 @@ export function formatOverhead(
     return "Baseline";
   }
   if (value === null) {
-    return MISSING;
+    return NOT_AVAILABLE;
   }
   const rounded = Math.round(value);
   return `${rounded > 0 ? "+" : ""}${rounded} ms`;
@@ -38,41 +44,6 @@ export function formatOverhead(
 
 export function formatDateTime(iso: string): string {
   return `${DATE_TIME.format(new Date(iso))} UTC`;
-}
-
-const HEX_RADIX = 16;
-const MIN_HEX_DIGITS = 4;
-const INVISIBLE_RANGES: ReadonlyArray<readonly [number, number]> = [
-  [0xe0000, 0xe007f],
-  [0xfe00, 0xfe0f],
-  [0xe0100, 0xe01ef],
-  [0x200b, 0x200d],
-  [0x2060, 0x2060],
-  [0xfeff, 0xfeff],
-  [0x202a, 0x202e],
-  [0x2066, 0x2069],
-];
-
-function isInvisible(code: number): boolean {
-  for (const [start, end] of INVISIBLE_RANGES) {
-    if (code >= start && code <= end) {
-      return true;
-    }
-  }
-  return false;
-}
-
-export function revealInvisible(text: string): string {
-  let out = "";
-  for (const char of text) {
-    const code = char.codePointAt(0) ?? 0;
-    const hex = code
-      .toString(HEX_RADIX)
-      .toUpperCase()
-      .padStart(MIN_HEX_DIGITS, "0");
-    out += isInvisible(code) ? `⟦U+${hex}⟧` : char;
-  }
-  return out;
 }
 
 export function formatScoreSummary(
