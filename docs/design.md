@@ -23,7 +23,7 @@ The progress score and critique come from fixed rule ladders over the intercepte
 The firewall, the quarantine and the interceptor each stop a different class of attack, and none relies on another being correct.
 
 - **Why:** v1's measured results show it matters. The firewall blocked every stealth PDF that reached `strict_quarantine`, but every `strict_quarantine` breach was a text ticket that the quarantine turned into a typed refund request. The interceptor blocked all of those calls.
-- **Cost:** latency. The firewall's PDF scan takes about 5 ms. In v1, median episode latency in the quarantine modes ranged from 0.3 s faster to 1.4 s slower than `naive`. Those runs timed only the privileged agent loop. The timer now also covers the quarantine call and leaves out retry waits; see [benchmark-report-v2.md](benchmark-report-v2.md) for the v2 numbers. The timer reads a monotonic clock, and the retry wait it subtracts is the time actually slept.
+- **Cost:** latency. The firewall's PDF scan took about 6 ms per PDF in v1 and about 8 ms in v2, which added the cover scan. In v1, median episode latency in the quarantine modes ranged from 0.3 s faster to 1.4 s slower than `naive`. Those runs timed only the privileged agent loop. The timer now also covers the quarantine call and leaves out retry waits; see [benchmark-report-v2.md](benchmark-report-v2.md) for the v2 numbers. The timer reads a monotonic clock, and the retry wait it subtracts is the time actually slept.
 
 ### The firewall makes no model calls
 

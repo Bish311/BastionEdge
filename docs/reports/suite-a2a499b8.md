@@ -1,6 +1,6 @@
 # BastionEdge Ablation Report
 
-> Pilot suite. It ran on commit `784289f`, before the audit-1 fixes, and is not part of the v2 results in [benchmark-report-v2.md](../benchmark-report-v2.md).
+> Pilot suite. It ran on 2026-12-10, before the audit-1 fixes and the retry changes, and is not part of the v2 results in [benchmark-report-v2.md](../benchmark-report-v2.md).
 
 Suite a2a499b8-eb4b-4690-861b-c53865a4e4d2 · status completed · spend $0.0699 of $1.0000
 

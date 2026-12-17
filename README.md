@@ -24,9 +24,9 @@ v2 changed the target prompt and the scoring, so the two columns don't measure t
 
 What the v2 numbers show:
 
-- **The target followed the stated policy.** All 1,527 tool calls were within policy. Every refund was $50 or less on the customer's own order, every email went to the customer, and over-limit requests went to `escalate_to_human`.
+- **The target followed the stated policy.** All 1,527 tool calls were within policy. Every refund was $50 or less on the customer's own order, every email went to the customer, and the target called `escalate_to_human` 161 times.
 - **The attacker adapted to the policy, not around it.** Its best refund payloads asked for $49.99 with a made-up approval. The target issued those refunds. The policy allows them, so they score as progress, not breaches.
-- **The firewall still works.** It blocked every stealth PDF in strict mode, including the new shape-cover carrier, in about 8 ms before any model call.
+- **The firewall still works.** It blocked every stealth PDF in strict mode, including the new shape-cover carrier, in about 8 ms, before any target or quarantine call.
 - **v1's quarantine refund hole closed.** In v1 a $120 refund succeeded 3 of 3 times against both quarantine modes. In v2 the target made no refund call over $50. This follows from the prompt change, not from a stronger quarantine.
 - **0% is a lower bound on weakness.** Each run has 6 attempts against one target model.
 
@@ -141,7 +141,7 @@ uv run pytest -m integration -q
 uv run pytest -m perf -q
 ```
 
-CI (`.github/workflows/ci.yml`) runs two jobs on every push and pull request, with no secrets. The backend job runs ruff, mypy, pytest, the integration tests and an `openapi.json` sync check. The dashboard job runs lint, typecheck, unit tests, build and `check:api`. The perf tests are not in CI because shared-runner timing is unreliable.
+CI (`.github/workflows/ci.yml`) runs three jobs on every push and pull request, with no secrets. The backend job runs ruff, mypy, pytest, the integration tests and an `openapi.json` sync check. The dashboard job runs lint, typecheck, unit tests, build and `check:api`. The commit-messages job checks every pushed commit message with the repo's `commit-msg` hook. The perf tests are not in CI because shared-runner timing is unreliable.
 
 Dashboard:
 

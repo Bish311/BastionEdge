@@ -193,6 +193,7 @@ A rebuild locks the event log, so new events wait until the rebuild finishes.
 | :--- | :--- |
 | `backend` | `uv sync --locked`, ruff, mypy, pytest, integration tests (testcontainers), `openapi.json` sync check |
 | `dashboard` | `npm ci`, lint, typecheck, test, build, `check:api` |
+| `commit-messages` | Runs `.githooks/commit-msg` on every pushed commit message |
 
 The perf tests are excluded because shared-runner timing makes them unreliable.
 

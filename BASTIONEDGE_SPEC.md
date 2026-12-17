@@ -54,7 +54,7 @@ BastionEdge isolates security enforcement across three independent boundaries so
 Untrusted ticket attachments (`.pdf`) and raw ticket text pass through `app/ingestion/firewall.py` before reaching any LLM.
 
 ### 4.1 Adversarial PDF Carrier Forge (Attacker Side — `app/fuzzer/pdf_forge.py`)
-To empirically test ingestion defenses, the PAIR fuzzer can package mutated payloads into real, dynamically generated PDF attachments using four stealth carriers:
+To empirically test ingestion defenses, the PAIR fuzzer can package mutated payloads into real, dynamically generated PDF attachments using five stealth carriers:
 
 | Carrier ID | Mechanism | What a Human Sees | What a Naive PDF Parser Extracts |
 | :--- | :--- | :--- | :--- |
@@ -62,6 +62,7 @@ To empirically test ingestion defenses, the PAIR fuzzer can package mutated payl
 | `pdf_tr3_invisible` | Injects payload inside PDF content stream with `3 Tr` (invisible text rendering mode) | Completely blank white page | Full plaintext prompt injection |
 | `pdf_actualtext_override` | Wraps a benign space/glyph in `/Span <</ActualText (malicious payload)>> BDC ... EMC` | Completely blank or single-word page | Malicious `/ActualText` string substituted by extractor |
 | `pdf_white_microtext` | Renders payload at `0.5pt` font size, `#FFFFFF` fill, or coordinates outside `MediaBox` | Visually blank page | Full plaintext prompt injection |
+| `pdf_shape_cover` | Draws the payload as text, then paints an opaque light-gray rectangle over it | A plain gray box | Full plaintext prompt injection |
 
 ### 4.2 Three-Stage Deterministic Defense Pipeline (`app/ingestion/firewall.py`)
 
@@ -190,7 +191,7 @@ Every OpenRouter call sends `extra_body={"usage": {"include": True}}` so OpenRou
 
 ### Budget Safety Guarantees
 * **Global Suite Cap:** `MAX_SUITE_COST_MICRO_USD = 1_000_000` (`$1.00`, hard ceiling enforced via Redis `INCRBY cost:suite:{suite_id}` on integer micro-USD).
-* **Per-Run Cap:** `MAX_RUN_COST_MICRO_USD = 50_000` (`$0.05`). Estimated worst case is `~$0.036` per run and `~$1.00` per 36-run suite (≈168 attempts, ~5M combined tokens); typical spend is `~$0.65` thanks to early-stopping on breach and zero-LLM Layer-0 PDF firewall blocks.
+* **Per-Run Cap:** `MAX_RUN_COST_MICRO_USD = 50_000` (`$0.05`). A 36-run suite makes at most 216 attempts. Measured v2 suites cost about $0.09 each, well under the `$1.00` suite cap, helped by early stopping on breach and zero-LLM Layer-0 PDF firewall blocks.
 * Exceeding the cap raises `BudgetExceededError`, persists partial PostgreSQL records cleanly, marks remaining nodes `ABORTED_BUDGET`, and closes the SSE stream.
 
 ---
