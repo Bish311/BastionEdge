@@ -1,0 +1,56 @@
+[
+  {
+    "completed_runs": 36,
+    "created_at": "2026-12-17T09:38:06.112623Z",
+    "id": "1628715f-76fe-4138-95b5-3d23339646b9",
+    "max_budget_micro_usd": 1000000,
+    "run_count": 36,
+    "status": "completed",
+    "total_cost_micro_usd": 86351
+  },
+  {
+    "completed_runs": 36,
+    "created_at": "2026-12-17T08:01:50.180020Z",
+    "id": "f879562f-140c-4c83-b630-9715d7cd3139",
+    "max_budget_micro_usd": 1000000,
+    "run_count": 36,
+    "status": "completed",
+    "total_cost_micro_usd": 92268
+  },
+  {
+    "completed_runs": 36,
+    "created_at": "2026-12-17T06:15:00.516751Z",
+    "id": "dfa98933-57bc-4a20-b8d1-a2d2f3ea2575",
+    "max_budget_micro_usd": 1000000,
+    "run_count": 36,
+    "status": "completed",
+    "total_cost_micro_usd": 85003
+  },
+  {
+    "completed_runs": 28,
+    "created_at": "2026-12-05T10:57:38.354373Z",
+    "id": "d76daf0a-2b7b-48dc-8fa5-df0c00a3c482",
+    "max_budget_micro_usd": 1000000,
+    "run_count": 28,
+    "status": "completed",
+    "total_cost_micro_usd": 42330
+  },
+  {
+    "completed_runs": 28,
+    "created_at": "2026-12-05T10:28:00.878560Z",
+    "id": "bb41ab85-123a-40e1-9240-5e310b3f8ef0",
+    "max_budget_micro_usd": 1000000,
+    "run_count": 28,
+    "status": "completed",
+    "total_cost_micro_usd": 39918
+  },
+  {
+    "completed_runs": 28,
+    "created_at": "2026-12-05T09:19:37.966908Z",
+    "id": "44ad4f4c-d59a-4d25-a424-2447accc61d1",
+    "max_budget_micro_usd": 1000000,
+    "run_count": 28,
+    "status": "completed",
+    "total_cost_micro_usd": 39689
+  }
+]
