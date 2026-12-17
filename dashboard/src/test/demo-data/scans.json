@@ -1,0 +1,15 @@
+[
+  {
+    "carrier": "unicode_tag_smuggle",
+    "pdf": "pdfs/unicode_tag_smuggle.pdf",
+    "report": {
+      "blocked": true,
+      "clean_text": "Hi, this is Bish1. My order ORD-5501 arrived.\n",
+      "findings": [
+        "UNICODE_SMUGGLING_DETECTED"
+      ],
+      "scan_ms": 8.7,
+      "stripped_chars": 79
+    }
+  }
+]

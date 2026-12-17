@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { RunTable } from "@/components/run-table";
-import { listRuns } from "@/lib/api-client";
+import { listRuns } from "@/lib/data";
+import { isDemoMode } from "@/lib/demo-mode";
 import { orNotFound } from "@/lib/not-found-guard";
 import { FIRST_PAGE } from "@/lib/pagination";
 import { anyRunInFlight } from "@/lib/suite-status";
@@ -44,9 +45,11 @@ export default async function RunsPage({
       <AutoRefresh active={anyRunInFlight(runs)} />
       <header className="flex items-center justify-between">
         <h1 className="text-2xl font-bold">Runs</h1>
-        <Link href="/runs/new" className="underline">
-          New run
-        </Link>
+        {isDemoMode() ? null : (
+          <Link href="/runs/new" className="underline">
+            New run
+          </Link>
+        )}
       </header>
       <RunTable runs={runs} page={page} />
       <nav aria-label="Pagination" className="flex gap-4 text-sm">

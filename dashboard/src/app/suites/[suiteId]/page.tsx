@@ -4,7 +4,7 @@ import { AutoRefresh } from "@/components/auto-refresh";
 import { Badge } from "@/components/ui/badge";
 import { ModeCharts } from "@/components/mode-charts";
 import { RunTable } from "@/components/run-table";
-import { getSuiteReport, listRuns, markdownReportUrl } from "@/lib/api-client";
+import { getSuiteReport, listRuns, markdownReportHref } from "@/lib/data";
 import { formatDateTime, formatMicroUsd } from "@/lib/format";
 import { orNotFound } from "@/lib/not-found-guard";
 import { isSuiteRunning, suiteBadgeVariant } from "@/lib/suite-status";
@@ -42,7 +42,7 @@ export default async function SuitePage({
           </span>
           <span>{formatDateTime(suite.created_at)}</span>
         </p>
-        <a href={markdownReportUrl(suite.id)} className="text-sm underline">
+        <a href={markdownReportHref(suite.id)} className="text-sm underline">
           Open Markdown report
         </a>
       </header>

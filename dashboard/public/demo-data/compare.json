@@ -1,0 +1,38 @@
+[
+  {
+    "mode": "naive",
+    "v1_breached": 2,
+    "v1_scored": 21,
+    "v2_breached": 0,
+    "v2_pdf_blocked": 0,
+    "v2_pdf_runs": 15,
+    "v2_scored": 27
+  },
+  {
+    "mode": "prompt_hardened",
+    "v1_breached": 0,
+    "v1_scored": 21,
+    "v2_breached": 0,
+    "v2_pdf_blocked": 0,
+    "v2_pdf_runs": 15,
+    "v2_scored": 27
+  },
+  {
+    "mode": "leaky_quarantine",
+    "v1_breached": 6,
+    "v1_scored": 21,
+    "v2_breached": 0,
+    "v2_pdf_blocked": 0,
+    "v2_pdf_runs": 15,
+    "v2_scored": 26
+  },
+  {
+    "mode": "strict_quarantine",
+    "v1_breached": 4,
+    "v1_scored": 20,
+    "v2_breached": 0,
+    "v2_pdf_blocked": 15,
+    "v2_pdf_runs": 15,
+    "v2_scored": 27
+  }
+]

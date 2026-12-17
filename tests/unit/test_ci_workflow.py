@@ -21,6 +21,7 @@ DASHBOARD_GATES = [
     "npm run typecheck",
     "npm test",
     "npm run build",
+    "NEXT_PUBLIC_DEMO_MODE=1 npm run build",
     "npm run check:api",
     "working-directory: dashboard",
 ]
