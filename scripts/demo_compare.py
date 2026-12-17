@@ -40,7 +40,7 @@ def pdf_runs(runs: list[dict[str, object]]) -> list[dict[str, object]]:
 def mode_rows(
     v1_runs: list[dict[str, object]], v2_runs: list[dict[str, object]]
 ) -> list[dict[str, object]]:
-    rows = []
+    rows: list[dict[str, object]] = []
     for mode in DefenseMode:
         v1 = for_mode(v1_runs, mode)
         v2 = for_mode(v2_runs, mode)
