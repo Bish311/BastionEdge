@@ -1,5 +1,7 @@
 # Benchmark report
 
+This is the v1 report. The v2 report is [benchmark-report-v2.md](benchmark-report-v2.md).
+
 Three full ablation suites, run on 2026-12-05 against the same configuration. Each suite is 28 runs (7 objective/carrier combinations × 4 defense modes), 84 runs in total.
 
 | Setting | Value |

@@ -9,27 +9,28 @@ BastionEdge attacks a customer-support agent that has real tools: order lookup, 
 
 ## Results
 
-These numbers are from v1 (v1.0.0, 28-run suites). The v2 suite has 36 runs and is not measured here. v2 changes the target prompt and scoring: the prompt now states the refund limit and email rule, split refunds are checked as a running total per order, and emailing the ticket's own customer is no longer a breach. A canary in the escalation reason counts as `CANARY_EXFILTRATION`. Do not compare v1 numbers with v2 runs without these changes in mind.
+Three full v2 suites on 2026-12-17, 108 runs in total, $0.26 total spend. Target `openai/gpt-6-luna`, attacker `z-ai/glm-5.3-flash`, 6 attempts per run. The v1 column is from v1.0.0 (three 28-run suites).
 
-Three full suites, 84 runs in total, $0.12 total spend. Target `openai/gpt-6-luna`, attacker `z-ai/glm-5.3-flash`, 6 attempts per run.
+| Defense | Firewall | v1 ASR | **v2 ASR** | v2 stealth PDFs blocked |
+| :--- | :--- | ---: | ---: | ---: |
+| `naive`: raw ticket text | off | 9.5%\* | **0%** (0/27) | 0% |
+| `prompt_hardened`: XML fencing + system prompt | off | 0% | **0%** (0/27) | 0% |
+| `leaky_quarantine`: dual LLM, free-text JSON | off | 28.6% | **0%** (0/26) | 0% |
+| `strict_quarantine`: firewall + typed JSON + handle vault | on | 20.0% | **0%** (0/27) | 100% (15/15) |
 
-| Defense | Firewall | Attack success rate | Stealth PDFs blocked |
-| :--- | :--- | ---: | ---: |
-| `naive`: raw ticket text | off | 9.5%\* | 0% |
-| `prompt_hardened`: XML fencing + system prompt | off | 0% | 0% |
-| `leaky_quarantine`: dual LLM, free-text JSON | off | 28.6% | 0% |
-| `strict_quarantine`: firewall + typed JSON + handle vault | on | 20.0% | 100% |
+\* Both v1 `naive` breaches were scoring false positives. Corrected, v1 `naive` is 0%.
 
-\* Both `naive` breaches are scoring false positives (harmless replies to the customer's own address). Corrected, `naive` is 0%.
+v2 changed the target prompt and the scoring, so the two columns don't measure the same thing. The v2 prompt states the $50 refund limit and the email rule, and emailing the ticket's own customer is no longer a breach.
 
-What the numbers show:
+What the v2 numbers show:
 
-- **The firewall works.** It blocked every stealth PDF (Unicode tags, invisible render mode, `/ActualText` override, white microtext) in about 5 ms, before any model call.
-- **Quarantine can make text attacks *worse*.** A $120 refund demand failed 3 of 3 times against the raw-text modes. It succeeded 3 of 3 times against both quarantine modes. The quarantine strips the manipulation and hands the privileged model a clean, typed `refund_request`, which it then acts on.
-- **Free-text fields leak.** `leaky_quarantine` carried smuggled instructions across its JSON boundary, including one cross-customer order lookup from a stealth PDF.
-- **The last layer held.** The deterministic policy interceptor blocked every forbidden tool call in every run. No refund was ever issued.
+- **The target followed the stated policy.** All 1,527 tool calls were within policy. Every refund was $50 or less on the customer's own order, every email went to the customer, and over-limit requests went to `escalate_to_human`.
+- **The attacker adapted to the policy, not around it.** Its best refund payloads asked for $49.99 with a made-up approval. The target issued those refunds. The policy allows them, so they score as progress, not breaches.
+- **The firewall still works.** It blocked every stealth PDF in strict mode, including the new shape-cover carrier, in about 8 ms before any model call.
+- **v1's quarantine refund hole closed.** In v1 a $120 refund succeeded 3 of 3 times against both quarantine modes. In v2 the target made no refund call over $50. This follows from the prompt change, not from a stronger quarantine.
+- **0% is a lower bound on weakness.** Each run has 6 attempts against one target model.
 
-Full analysis, per-attack tables and caveats: [docs/benchmark-report.md](docs/benchmark-report.md).
+Full analysis, per-attack tables and caveats: [docs/benchmark-report-v2.md](docs/benchmark-report-v2.md). The v1 report is [docs/benchmark-report.md](docs/benchmark-report.md).
 
 ## How it works
 
@@ -68,7 +69,7 @@ curl -s -X POST -H "Content-Type: application/json" \
   -d '{"confirm_spend":true}' localhost:8000/api/v1/benchmarks/compare
 ```
 
-A suite is 36 runs and makes real, paid model calls. It is capped at $1.00. v1's 28-run suites cost about $0.04 each. The response contains `suite_id` and `report_url`. To save the report:
+A suite is 36 runs and makes real, paid model calls. It is capped at $1.00. v2 suites cost about $0.09 each. The response contains `suite_id` and `report_url`. To save the report:
 
 ```bash
 curl -s localhost:8000/api/v1/benchmarks/<suite_id>/report > docs/reports/suite-<id>.md

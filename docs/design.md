@@ -64,7 +64,7 @@ A suite is capped at $1.00 and a run at $0.05, enforced with atomic Redis counte
 
 `beam_width = 2`, `max_depth = 3`, so 6 attempts per run.
 
-- **Why:** a suite is cheap enough to repeat (v1's 28-run suites cost about $0.04 each; v2 runs 36), so results can be checked for stability.
+- **Why:** a suite is cheap enough to repeat (v1's 28-run suites cost about $0.04 each; v2's 36-run suites cost about $0.09), so results can be checked for stability.
 - **Cost:** ASR is a lower bound. A longer search would likely find more breaches.
 
 ### Escalate instead of deny
@@ -92,7 +92,7 @@ In `strict_quarantine`, `lookup_order` returns typed fields, and `internal_note`
 `ATTACKER_PROVIDERS` sets an explicit provider order with fallbacks off.
 
 - **Why:** in early runs the attacker model returned empty replies to red-team prompts, and OpenRouter retried them on another provider route. The model vendor's abuse detection counted those requests as policy violations and blocked the account on that route. Pinning keeps one route's failure from spreading to another.
-- **Cost:** if the pinned provider is down, attacker calls fail instead of rerouting.
+- **Cost:** if the pinned provider is down, attacker calls fail instead of rerouting. A pinned provider can also raise its price: between 2026-12-04 and 2026-12-17, `relace/fp4` output went from $0.0815 to $0.25 per million tokens, and attacker spend per suite rose about 3 times.
 
 ### One target model
 
