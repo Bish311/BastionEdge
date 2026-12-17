@@ -46,7 +46,7 @@ uv run python -m scripts.export_demo --api http://127.0.0.1:8000 \
   --v2 dfa98933-57bc-4a20-b8d1-a2d2f3ea2575,f879562f-140c-4c83-b630-9715d7cd3139,1628715f-76fe-4138-95b5-3d23339646b9
 ```
 
-The exporter rewrites email addresses on other domains to `redacted.example.com`. Read the output before you commit it. Then commit `dashboard/public/demo-data` and push. Vercel rebuilds on the push.
+The exporter rewrites email addresses and URL hosts outside `example.com` to `redacted.example.com`, and the bare domain `bastionedge.com` to `bastionedge.example.com`. Names in attacker payloads are invented by the attacker model and are fictional. Read the output before you commit it. Then commit `dashboard/public/demo-data` and push. Vercel rebuilds on the push.
 
 ## What the demo does not do
 
