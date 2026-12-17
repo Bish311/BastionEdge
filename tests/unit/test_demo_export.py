@@ -13,6 +13,7 @@ V1 = "11111111-1111-1111-1111-111111111111"
 V2 = "22222222-2222-2222-2222-222222222222"
 OTHER = "33333333-3333-3333-3333-333333333333"
 FIXED_NOW = datetime(2026, 12, 17, 9, 30, tzinfo=UTC)
+LEAK = "mail ops@outside-counsel.invalid"
 REPORT = {"blocked": True, "findings": [], "clean_text": "", "stripped_chars": 0}
 CREATED = {V1: ["2026-12-01T10:00:00Z", "2026-12-03T10:00:00Z"]}
 CREATED[V2] = ["2026-12-02T10:00:00Z", "2026-12-04T10:00:00Z"]
@@ -43,7 +44,9 @@ def handler(fail_report: bool) -> httpx.MockTransport:
             suite = request.url.params["suite_id"]
             return httpx.Response(200, json=[run_item(suite, 0), run_item(suite, 1)])
         if path.startswith("/api/v1/runs/"):
-            return httpx.Response(200, json={"id": path.rsplit("/", 1)[1]})
+            return httpx.Response(
+                200, json={"id": path.rsplit("/", 1)[1], "note": LEAK}
+            )
         return httpx.Response(200, json=REPORT)
 
     return httpx.MockTransport(respond)
@@ -75,6 +78,8 @@ def test_export_writes_full_snapshot(tmp_path: Path) -> None:
     for scan, carrier in zip(scans, PdfCarrier, strict=True):
         assert scan["carrier"] == carrier.value
         assert (tmp_path / scan["pdf"]).read_bytes().startswith(b"%PDF-")
+    detail = load(tmp_path / "runs" / f"{runs[0]['id']}.json")
+    assert detail["note"] == "mail ops@redacted.example.com"
     assert len(load(tmp_path / "compare.json")) == 4
     manifest = load(tmp_path / "manifest.json")
     assert manifest["exported_at"] == FIXED_NOW.isoformat()
