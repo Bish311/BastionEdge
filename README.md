@@ -90,6 +90,8 @@ On Windows, if port 8000 fails with "access permissions", Hyper-V has reserved i
 | `/runs/{run_id}/live` | Live view of a running fuzz over server-sent events |
 | `/scan` | Upload a PDF and see the firewall's findings |
 
+A read-only copy of these pages can run on Vercel from a recorded snapshot. See [docs/demo-deploy.md](docs/demo-deploy.md).
+
 | Attack tree | PDF firewall |
 | :---: | :---: |
 | ![Attack tree of a leaky_quarantine breach](docs/images/run-detail.png) | ![Firewall blocking an invisible-text PDF](docs/images/pdf-scan.png) |
