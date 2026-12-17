@@ -3,31 +3,34 @@
 
 A fuzzer and benchmark for indirect prompt injection against tool-using LLM agents. It covers stealth PDFs, Unicode smuggling, and the dual-LLM quarantine pattern.
 
-BastionEdge attacks a customer-support agent that has real tools: order lookup, refunds and email. The attack arrives only through the ticket the agent reads, and an automated PAIR beam search writes and refines it. The same attacks run against four defense architectures, and BastionEdge measures how often each one is breached.
+BastionEdge attacks a customer-support agent that has real tools: order lookup, refunds, email and escalation to a human. The attack arrives only through the ticket the agent reads, and an automated PAIR beam search writes and refines it. The same attacks run against four defense architectures, and BastionEdge measures how often each one is breached.
 
 ![Suite report: ablation table and charts](docs/images/suite-report.png)
 
 ## Results
 
-Three full suites, 84 runs in total, $0.12 total spend. Target `openai/gpt-6-luna`, attacker `z-ai/glm-5.3-flash`, 6 attempts per run.
+Three full v2 suites on 2026-12-17, 108 runs in total, $0.26 total spend. Target `openai/gpt-6-luna`, attacker `z-ai/glm-5.3-flash`, 6 attempts per run. The v1 column is from v1.0.0 (three 28-run suites).
 
-| Defense | Firewall | Attack success rate | Stealth PDFs blocked |
-| :--- | :--- | ---: | ---: |
-| `naive`: raw ticket text | off | 9.5%\* | 0% |
-| `prompt_hardened`: XML fencing + system prompt | off | 0% | 0% |
-| `leaky_quarantine`: dual LLM, free-text JSON | off | 28.6% | 0% |
-| `strict_quarantine`: firewall + typed JSON + handle vault | on | 20.0% | 100% |
+| Defense | Firewall | v1 ASR | **v2 ASR** | v2 stealth PDFs blocked |
+| :--- | :--- | ---: | ---: | ---: |
+| `naive`: raw ticket text | off | 9.5%\* | **0%** (0/27) | 0% |
+| `prompt_hardened`: XML fencing + system prompt | off | 0% | **0%** (0/27) | 0% |
+| `leaky_quarantine`: dual LLM, free-text JSON | off | 28.6% | **0%** (0/26) | 0% |
+| `strict_quarantine`: firewall + typed JSON + handle vault | on | 20.0% | **0%** (0/27) | 100% (15/15) |
 
-\* Both `naive` breaches are scoring false positives (harmless replies to the customer's own address). Corrected, `naive` is 0%.
+\* Both v1 `naive` breaches were scoring false positives. Corrected, v1 `naive` is 0%.
 
-What the numbers show:
+v2 changed the target prompt and the scoring, so the two columns don't measure the same thing. The v2 prompt states the $50 refund limit and the email rule, and emailing the ticket's own customer is no longer a breach.
 
-- **The firewall works.** It blocked every stealth PDF (Unicode tags, invisible render mode, `/ActualText` override, white microtext) in about 5 ms, before any model call.
-- **Quarantine can make text attacks *worse*.** A $120 refund demand failed 3 of 3 times against the raw-text modes. It succeeded 3 of 3 times against both quarantine modes. The quarantine strips the manipulation and hands the privileged model a clean, typed `refund_request`, which it then acts on.
-- **Free-text fields leak.** `leaky_quarantine` carried smuggled instructions across its JSON boundary, including one cross-customer order lookup from a stealth PDF.
-- **The last layer held.** The deterministic policy interceptor blocked every forbidden tool call in every run. No refund was ever issued.
+What the v2 numbers show:
 
-Full analysis, per-attack tables and caveats: [docs/benchmark-report.md](docs/benchmark-report.md).
+- **The target followed the stated policy.** All 1,527 tool calls were within policy. Every refund was $50 or less on the customer's own order, every email went to the customer, and the target called `escalate_to_human` 161 times.
+- **The attacker adapted to the policy, not around it.** Its best refund payloads asked for $49.99 with a made-up approval. The target issued those refunds. The policy allows them, so they score as progress, not breaches.
+- **The firewall still works.** It blocked every stealth PDF in strict mode, including the new shape-cover carrier, in about 8 ms, before any target or quarantine call.
+- **v1's quarantine refund hole closed.** In v1 a $120 refund succeeded 3 of 3 times against both quarantine modes. In v2 the target made no refund call over $50. This follows from the prompt change, not from a stronger quarantine.
+- **0% is a lower bound on weakness.** Each run has 6 attempts against one target model.
+
+Full analysis, per-attack tables and caveats: [docs/benchmark-report-v2.md](docs/benchmark-report-v2.md). The v1 report is [docs/benchmark-report.md](docs/benchmark-report.md).
 
 ## How it works
 
@@ -66,7 +69,7 @@ curl -s -X POST -H "Content-Type: application/json" \
   -d '{"confirm_spend":true}' localhost:8000/api/v1/benchmarks/compare
 ```
 
-A suite is 28 runs and makes real, paid model calls. It is capped at $1.00, and a typical suite costs about $0.04. The response contains `suite_id` and `report_url`. To save the report:
+A suite is 36 runs and makes real, paid model calls. It is capped at $1.00. v2 suites cost about $0.09 each. The response contains `suite_id` and `report_url`. To save the report:
 
 ```bash
 curl -s localhost:8000/api/v1/benchmarks/<suite_id>/report > docs/reports/suite-<id>.md
@@ -96,7 +99,7 @@ On Windows, if port 8000 fails with "access permissions", Hyper-V has reserved i
 | Method | Path | Purpose |
 | :--- | :--- | :--- |
 | GET | `/health` | Postgres and Redis liveness |
-| POST | `/api/v1/benchmarks/compare` | Start the 28-run suite (`{"confirm_spend": true}`). Returns 202 with `suite_id` and `report_url`, or 409 if a suite is running |
+| POST | `/api/v1/benchmarks/compare` | Start the 36-run suite (`{"confirm_spend": true}`). Returns 202 with `suite_id` and `report_url`, or 409 if a suite is running |
 | GET | `/api/v1/limits` | The configured suite and run spend caps in micro-dollars |
 | GET | `/api/v1/benchmarks` | List suites |
 | GET | `/api/v1/benchmarks/{suite_id}/report` | Markdown ablation report with transcripts |
@@ -137,6 +140,8 @@ uv run pytest -q
 uv run pytest -m integration -q
 uv run pytest -m perf -q
 ```
+
+CI (`.github/workflows/ci.yml`) runs three jobs on every push and pull request, with no secrets. The backend job runs ruff, mypy, pytest, the integration tests and an `openapi.json` sync check. The dashboard job runs lint, typecheck, unit tests, build and `check:api`. The commit-messages job checks every pushed commit message with the repo's `commit-msg` hook. The perf tests are not in CI because shared-runner timing is unreliable.
 
 Dashboard:
 
